@@ -40,7 +40,6 @@ jira:
     candidate: Task
     implementation: Task
     epic: Epic
-    contract: Task
   statuses:
     candidate: 아이디어 후보
     backlog: 할 일
@@ -48,9 +47,6 @@ jira:
     in_progress: 진행 중
     in_review: 검토 중
     done: 완료
-  role_labels:
-    specs: 'area:specs'
-    analytics: 'area:analytics'
   approval: user_transition_to_backlog
   priority_order: [Highest, High, Medium, Low, Lowest]
 
