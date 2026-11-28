@@ -6,7 +6,7 @@ QuantPilot의 시장 데이터 처리, 투자 전략 백테스트, 분석 산출
 
 - 구현 작업은 [Jira QP 보드](https://marcel615.atlassian.net/jira/software/projects/QP/boards/35)에서 `area:analytics` 라벨로 추적한다.
 - 첫 가격 수집은 [공식 분석 명세](https://github.com/marcel615/quantpilot-specs/blob/49678e75e007333888e9ef413fc3fd78589e13e4/docs/analytics-spec.md)를 따른다.
-- 저장소와 Jira 상태 매핑은 [AI-DLC 설정](ai-dlc.yaml)에 있다.
+- 저장소와 Jira 상태 매핑은 [AI-DLC 설정](../ai-dlc.yaml)에 있다.
 
 ## IEX 일봉 수집
 
