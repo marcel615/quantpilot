@@ -1,4 +1,6 @@
-# quantpilot-analytics
+# QuantPilot Analytics
+
+현재 분석 기준은 [공식 분석 명세](../specs/analytics-spec.md)에서 관리한다. 아래 실험 링크는 당시 검증 기준을 가리킨다.
 
 QuantPilot의 시장 데이터 처리, 투자 전략 백테스트, 분석 산출물을 관리한다.
 
@@ -8,7 +10,7 @@ QuantPilot의 시장 데이터 처리, 투자 전략 백테스트, 분석 산출
 
 ## IEX 일봉 수집
 
-Python 3.12에서 저장소 루트를 기준으로 실행한다. Windows에서 `America/New_York` 시간대 데이터가 없으면 `python -m pip install tzdata`로 설치한다.
+Python 3.12에서 `analytics/`를 기준으로 실행한다. Windows에서 `America/New_York` 시간대 데이터가 없으면 `python -m pip install tzdata`로 설치한다.
 
 `APCA_API_KEY_ID`와 `APCA_API_SECRET_KEY`를 현재 세션에 설정한다. Alpaca Basic Paper의 IEX 피드와 Paper 거래일 달력을 사용한다. 두 조정 모드에서 정확한 입력 종목만 조회하며 과거 티커 매핑은 비활성화한다. 공급원 선정 근거와 합의 이력은 [QP-5 공급원 비교](https://marcel615.atlassian.net/wiki/spaces/QP/pages/3899708/QP-5)에 있다.
 
@@ -30,7 +32,7 @@ python -m unittest discover -s tests -v
 
 ## 일봉 수익률 예측 실험
 
-이전 실험의 학습 데이터, 평가 기준, 결과는 [예측 모델 실험 기록](docs/forecast-experiments.md)에 있다.
+이전 실험의 학습 데이터, 평가 기준, 결과는 [예측 모델 실험 기록](../docs/forecast-experiments.md)에 있다.
 
 [QP-8](https://marcel615.atlassian.net/browse/QP-8)은 NVDA·SPY의 2024년 IEX 일봉으로 뉴욕 장 마감 시점의 다음 거래일 수익률을 예측한다. [공식 분석 명세](https://github.com/marcel615/quantpilot-specs/blob/9ca53e9ed4f327d0b293bf43709f09a273be09fd/docs/analytics-spec.md#첫-일봉-기반-수익률-예측-실험)를 따른다.
 
