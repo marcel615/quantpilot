@@ -19,6 +19,5 @@ jira:
 confluence:
   site_url: https://marcel615.atlassian.net/wiki
   space_key: QP
-  parent_page_id: '4161542'
-  contract_parent_page_id: '4161550'
+  planning_parent_page_id: '4161542'
   discussion_parent_page_id: '6488065'
