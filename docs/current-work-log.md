@@ -1,5 +1,11 @@
 # Current Work Log
 
+## QP-19 실행 및 검증 환경 구축
+
+- 사용자 범위·착수 승인에 따라 [QP-19](https://marcel615.atlassian.net/browse/QP-19)를 생성하고 `진행 중`으로 전환했다. 작업 브랜치는 `codex/QP-19-runtime-verification`, PR 기준은 `develop`이다.
+- Python 3.12.14·NumPy 2.3.5에서 격리 CLI 검증 4건이 통과했다. 정제 CSV 4행과 해시 재현, 학습 입력 504행·MAE 0과 예측 기준일 제약, 하락 방어 +2%p와 미래 입력 교란 후 -2%p를 확인했다.
+- 중복 인수, 공급자 두 번째 페이지 503, 날짜 범위 밖 응답, 파일 발행 충돌이 오류로 종료됐다. 직전 산출물 보존과 작업 임시 디렉터리 정리를 확인했다. 기존 unittest 51건과 Ruff 0.17.6도 통과했다.
+
 ## QP-18 구조적 품질 보장 환경 구축
 
 - 사용자 승인에 따라 후보 발굴·정제를 생략하고 [QP-18](https://marcel615.atlassian.net/browse/QP-18)을 생성했다. `area:analytics` 라벨과 진행 중 상태를 확인했다.

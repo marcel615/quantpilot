@@ -28,13 +28,29 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 
 ```text
 python -m pip install -r requirements-dev.txt
-python -m ruff check market_data forecast downside tests
+python -m ruff check market_data forecast downside tests verification
 python -m unittest discover -s tests -v
 ```
 
 Ruff는 문법·정의되지 않은 이름·사용하지 않는 import 등 기본 오류를 검사한다. unittest는 `market_data`가 실험 패키지에 의존하거나 `forecast`와 `downside`가 서로 의존하는 정적 import를 검출한다. CLI 진입점으로의 import는 `forecast` CLI의 기존 샘플 확인 호출 한 곳을 허용한다. 동적 import는 이 검사 범위 밖이다.
 
 합성 데이터로 페이지 처리·정제·재실행, 입력과 거래일의 무결성, 산출물 보존을 검증한다. 학습·검증·평가 구간 분리와 기준일 이후 유효한 가격·거래량을 바꿔도 과거 예측이 유지되는지 검사한다. 이 검사에는 네트워크나 계정이 필요하지 않다.
+
+## 격리된 CLI 실행 검증
+
+위 Python 3.12 환경에서 `analytics/`를 기준으로 실행한다. `America/New_York`을 찾을 수 없는 환경에서는 `python -m pip install tzdata`로 시간대 데이터를 설치한다.
+
+```sh
+python -m unittest discover -s verification -v
+```
+
+검사마다 제품 모듈을 새 임시 디렉터리에 복사한다. 서브프로세스에서 실제 CLI 진입점을 실행하되 공급자 URL을 임시 포트의 루프백 HTTP 서버로 바꾼다. 가상 자격 증명과 합성 가격만 사용한다. CSV, 모델과 임시 파일은 검사 종료 시 정리된다.
+
+- `market_data --save`는 두 조정 모드의 페이지, 중복 제거, 뉴욕 거래일, 정렬된 CSV와 발행 파일을 확인한다. 공급자 503은 직전 정상 발행을 보존해야 하고, `latest`를 디렉터리로 막아 일으킨 파일시스템 실패는 이전 세대를 보존하고 미완료 세대를 정리해야 한다.
+- `forecast train`과 `forecast predict`는 기간별 표본 수, 상수 종가의 0 수익률과 0 MAE, 모델 재저장, 기준일 요청 경계와 미래 행 거절을 확인한다.
+- `downside`는 두 거래일의 보유·현금·후보 조합을 손계산 값과 대조한다. 검증 기간만 교란하면 선정 결과는 유지되고 검증 지표가 바뀌어야 한다.
+
+종료 코드와 JSON 요약을 콘솔에서 확인한다. 요약에는 합성 사례의 행 수·해시·계산값·실패 상태만 포함된다. 실제 Alpaca 계정, 이용 권한과 실데이터는 별도 검증 범위다.
 
 ## 일봉 수익률 예측 실험
 
