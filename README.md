@@ -14,17 +14,17 @@ Python 3.12에서 `analytics/`로 이동해 `python -m pip install -r requiremen
 
 ## 서비스 초기 환경 실행
 
-Python 3.12, JDK 17, Maven 3.9, Node.js 22.12 이상이 필요합니다. 저장소 루트에서 아래 세 명령을 각각 별도 터미널에서 실행합니다.
+Python 3.12, JDK 17, Node.js 22.12 이상이 필요합니다. 첫 백엔드 실행 시 Gradle Wrapper가 Gradle 배포본과 빌드 의존성을 내려받습니다. 저장소 루트에서 각 구성 요소를 별도 터미널에서 실행합니다.
 
 | 구성 요소 | 설치 및 실행 | 주소 |
 |---|---|---|
 | Python 예제 분석 | `cd analytics`, `python -m analysis_demo` | `127.0.0.1:8001` |
-| Spring Boot | `mvn -f backend/pom.xml spring-boot:run` | `127.0.0.1:8080` |
+| Spring Boot | `cd backend`, Windows PowerShell에서 `.\gradlew.bat bootRun`, macOS·Linux에서 `./gradlew bootRun` | `127.0.0.1:8080` |
 | React | `cd frontend`, `npm ci`, `npm run dev` | `127.0.0.1:5173` |
 
 Vite가 표시한 로컬 주소에서 **예제 분석 실행**을 선택합니다. 합성 가격의 누적 수익률 10%와 최대 낙폭 25%가 표시됩니다. Python 프로세스를 중지한 뒤 다시 실행하면 분석 실패 안내가 표시됩니다. 서비스는 로컬 개발용이며 예제에 시세 공급자 자격 증명이 필요하지 않습니다.
 
-백엔드 검증은 루트에서 `mvn -f backend/pom.xml verify`, 프론트엔드 빌드는 `frontend/`에서 `npm run build`로 실행합니다.
+백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 빌드는 `frontend/`에서 `npm run build`로 실행합니다.
 
 기본 개발 브랜치는 `develop`, 안정 버전 브랜치는 `main`입니다. [Hansam 프로젝트 설정](hansam.yaml)은 [Jira QP 보드](https://marcel615.atlassian.net/jira/software/projects/QP/boards/35)와 연결합니다. 날짜별 개발 기록은 [Confluence 프로젝트 논의](https://marcel615.atlassian.net/wiki/spaces/QP/pages/6488065)에서 확인합니다.
 
