@@ -17,7 +17,7 @@
 
 **후속 비교 아이디어.** NVDA 단독 학습과 NVDA·유사 반도체 종목 공동 학습을 같은 NVDA 평가 날짜에 0% 기준선과 비교한다. 최종 평가에는 결과를 아직 보지 않은 기간을 사용한다.
 
-실행 명령과 입력 식별값은 [개발 기록](devlog/2026-11.md)에서 확인할 수 있다. [QP-8](https://marcel615.atlassian.net/browse/QP-8) · [Analytics PR #3](https://github.com/marcel615/quantpilot-analytics/pull/3)
+실행 명령과 입력 식별값은 [2026-11-24 개발 기록](https://marcel615.atlassian.net/wiki/spaces/QP/pages/9240578)에서 확인할 수 있다. [QP-8](https://marcel615.atlassian.net/browse/QP-8) · [Analytics PR #3](https://github.com/marcel615/quantpilot-analytics/pull/3)
 
 ## NVDA 단독 학습 비교 (2026-11-24)
 
