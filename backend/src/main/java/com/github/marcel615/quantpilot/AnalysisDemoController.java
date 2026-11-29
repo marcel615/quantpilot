@@ -1,4 +1,4 @@
-package io.quantpilot.backend;
+package com.github.marcel615.quantpilot;
 
 import java.net.http.HttpClient;
 import java.time.Duration;

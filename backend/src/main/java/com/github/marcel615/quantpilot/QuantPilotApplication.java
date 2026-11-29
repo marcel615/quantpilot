@@ -1,4 +1,4 @@
-package io.quantpilot.backend;
+package com.github.marcel615.quantpilot;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

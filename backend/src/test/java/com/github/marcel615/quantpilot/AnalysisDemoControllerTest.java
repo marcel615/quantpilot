@@ -1,4 +1,4 @@
-package io.quantpilot.backend;
+package com.github.marcel615.quantpilot;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
