@@ -1,5 +1,11 @@
 # Current Task
 
+## QP-19 실행 및 검증 환경 구축
+
+- [QP-19](https://marcel615.atlassian.net/browse/QP-19)의 범위와 착수는 사용자 직접 승인을 확인했다. `codex/QP-19-runtime-verification`에서 Analytics 검증 코드와 안내를 변경한다.
+- 기준은 `develop`의 `476a6d13021b157d67817df3a33fff5ebd879b56`과 같은 SHA의 [공식 명세](https://github.com/marcel615/quantpilot/tree/476a6d13021b157d67817df3a33fff5ebd879b56/specs)다. 제품 코드·알고리즘·공식 계약·CI 정책을 유지한다.
+- 루프백 합성 공급자와 격리된 CLI에서 수집·CSV 발행·예측 모델·하락 방어 보고서를 확인한다. 독립 기대값과 날짜 경계, 입력 오류·공급자 오류·파일 발행 실패를 대조한다.
+
 ## QP-18 구조적 품질 보장 환경 구축
 
 - [QP-18](https://marcel615.atlassian.net/browse/QP-18)은 사용자 직접 범위·착수 승인을 받았다. `codex/QP-18-structural-quality`에서 Analytics 로컬 검사와 문서를 변경한다.
