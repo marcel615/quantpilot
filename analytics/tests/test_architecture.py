@@ -1,0 +1,82 @@
+"""Enforce the existing dependency direction without importing application code."""
+
+import ast
+from importlib.util import resolve_name
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+DEPENDENCIES = {
+    "market_data": {"market_data"},
+    "forecast": {"forecast", "market_data"},
+    "downside": {"downside", "market_data"},
+}
+
+
+def import_targets(node, package):
+    if isinstance(node, ast.Import):
+        return [alias.name for alias in node.names]
+    if isinstance(node, ast.ImportFrom):
+        module = node.module or ""
+        if node.level:
+            module = resolve_name("." * node.level + module, package)
+        return [f"{module}.{alias.name}" for alias in node.names]
+    return []
+
+
+def boundary_violations(source, relative_path):
+    package = ".".join(relative_path.parts[:-1])
+    owner = relative_path.parts[0]
+    for node in ast.walk(ast.parse(source, filename=relative_path.as_posix())):
+        for target in import_targets(node, package):
+            imported = target.split(".")
+            if imported[0] not in DEPENDENCIES:
+                continue
+            # Allow only the existing CLI-to-CLI sample check.
+            if (
+                relative_path.parts == ("forecast", "__main__.py")
+                and target == "market_data.__main__.check_sample"
+            ):
+                continue
+            if imported[0] not in DEPENDENCIES[owner] or "__main__" in imported[1:]:
+                yield f"{relative_path.as_posix()}:{node.lineno}: {target}"
+
+
+class ArchitectureTests(unittest.TestCase):
+    def test_packages_follow_the_dependency_direction(self):
+        for owner in DEPENDENCIES:
+            with self.subTest(package=owner):
+                files = sorted((ROOT / owner).rglob("*.py"))
+                self.assertTrue(files, f"No modules found in {owner}")
+                violations = [
+                    violation
+                    for file in files
+                    for violation in boundary_violations(
+                        file.read_text(encoding="utf-8"), file.relative_to(ROOT)
+                    )
+                ]
+                self.assertEqual(violations, [], "\n".join(violations))
+
+    def test_detects_reverse_sibling_and_cli_imports(self):
+        cases = (
+            ("market_data/pipeline.py", "import forecast.experiment as model"),
+            ("forecast/experiment.py", "from downside import experiment"),
+            ("downside/holding_period.py", "from . import __main__"),
+            ("forecast/experiment.py", "from market_data.__main__ import check_sample"),
+            ("forecast/__main__.py", "from market_data.__main__ import main"),
+        )
+        for path, source in cases:
+            with self.subTest(path=path, source=source):
+                violations = list(boundary_violations(source, Path(path)))
+                self.assertEqual(len(violations), 1)
+                self.assertTrue(violations[0].startswith(f"{path}:1:"))
+
+    def test_accepts_local_shared_and_existing_cli_helper_imports(self):
+        cases = (
+            ("market_data/pipeline.py", "from .alpaca import DataError"),
+            ("forecast/experiment.py", "from market_data.pipeline import price_return"),
+            ("forecast/__main__.py", "from market_data.__main__ import check_sample"),
+        )
+        for path, source in cases:
+            with self.subTest(path=path, source=source):
+                self.assertEqual(list(boundary_violations(source, Path(path))), [])

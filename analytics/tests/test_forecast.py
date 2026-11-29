@@ -93,6 +93,37 @@ class ForecastTests(unittest.TestCase):
         self.assertNotEqual(predictions, changed_predictions)
         self.assertEqual(run_experiment(self.rows, self.days), (first, report, predictions))
 
+    def test_prediction_uses_only_rows_available_on_the_as_of_day(self):
+        model, _, _ = run_experiment(self.rows, self.days)
+        day = date(2024, 11, 15)
+        prefix_days = [item for item in self.days if item <= day]
+        prefix_rows = [item for item in self.rows if item[1] <= day.isoformat()]
+        expected = predict_day(model, prefix_rows, prefix_days, day)
+        self.assertEqual({item["symbol"] for item in expected}, set(SYMBOLS))
+        self.assertTrue(all("expected_return" in item for item in expected))
+        self.assertEqual(predict_day(model, self.rows, self.days, day), expected)
+
+        changed = [
+            item if item[1] <= day.isoformat()
+            else row(item[0], date.fromisoformat(item[1]), 9999, 1)
+            for item in self.rows
+        ]
+        self.assertEqual(predict_day(model, changed, self.days, day), expected)
+
+    def test_prepare_rejects_invalid_schema_values_and_calendar_order(self):
+        first = self.rows[0]
+        cases = (
+            ("row width", first[:-1], self.days),
+            ("unexpected or duplicate cleaned row", (*first[:2], "EUR", *first[3:]), self.days),
+            ("invalid cleaned OHLCV", (*first[:-1], "NaN"), self.days),
+            ("invalid cleaned OHLCV", (*first[:-1], "-1"), self.days),
+            ("unique trading days", first, self.days[:1] + self.days),
+            ("chronological order", first, list(reversed(self.days))),
+        )
+        for message, malformed, days in cases:
+            with self.subTest(message=message), self.assertRaisesRegex(DataError, message):
+                prepare([malformed, *self.rows[1:]], days)
+
     def test_mae_and_ridge_tie_break(self):
         day = date(2024, 10, 1)
         rows = [Sample("NVDA", day, day, (1.0,) * 5, target) for target in (0.1, -0.3)]

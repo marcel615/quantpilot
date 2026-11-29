@@ -22,13 +22,19 @@ python -m market_data --symbols NVDA SPY --start 2024-01-01 --end 2024-12-31 --c
 
 계정의 저장 허용 범위와 보존 기간을 확인한 경우에만 개인 환경에서 `--save`를 추가한다. 저장 경로는 `.local/market-data/`다. 요청별 `latest` 파일이 가리키는 실행 디렉터리에 원천 `calendar.json`, `raw.json`, `split.json`과 정제 `prices.csv`, 재현 `metadata.json`이 있다. 실행 디렉터리는 기존 독자가 계속 사용할 수 있도록 보존한다. 보존 기간이 지난 디렉터리는 계정 조건에 맞춰 제거한다. 배포용 소스는 `git archive`처럼 추적 파일만 포함하는 방식으로 패키징한다.
 
-## 테스트
+## 로컬 품질 검사
+
+Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데이터가 없으면 위의 `tzdata` 안내를 따른다.
 
 ```text
+python -m pip install -r requirements-dev.txt
+python -m ruff check market_data forecast downside tests
 python -m unittest discover -s tests -v
 ```
 
-네트워크나 계정 없이 합성 응답으로 페이지 처리, 정제·재실행, 분할 수용 검증, 배당 제외, 산출물 저장과 실패 시 직전 결과 보존을 확인한다.
+Ruff는 문법·정의되지 않은 이름·사용하지 않는 import 등 기본 오류를 검사한다. unittest는 `market_data`가 실험 패키지에 의존하거나 `forecast`와 `downside`가 서로 의존하는 정적 import를 검출한다. CLI 진입점으로의 import는 `forecast` CLI의 기존 샘플 확인 호출 한 곳을 허용한다. 동적 import는 이 검사 범위 밖이다.
+
+합성 데이터로 페이지 처리·정제·재실행, 입력과 거래일의 무결성, 산출물 보존을 검증한다. 학습·검증·평가 구간 분리와 기준일 이후 유효한 가격·거래량을 바꿔도 과거 예측이 유지되는지 검사한다. 이 검사에는 네트워크나 계정이 필요하지 않다.
 
 ## 일봉 수익률 예측 실험
 

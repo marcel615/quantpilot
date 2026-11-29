@@ -1,5 +1,11 @@
 # Current Task
 
+## QP-18 구조적 품질 보장 환경 구축
+
+- [QP-18](https://marcel615.atlassian.net/browse/QP-18)은 사용자 직접 범위·착수 승인을 받았다. `codex/QP-18-structural-quality`에서 Analytics 로컬 검사와 문서를 변경한다.
+- [기준 develop의 명세](https://github.com/marcel615/quantpilot/tree/f043457f20bbb58e4b8bc76cd5f0f4d82ae6796c/specs)와 기존 코드를 대조했다. 분석 알고리즘, 공식 계약, CI·저장소 운영 정책은 변경 범위 밖이다.
+- Ruff는 기존 코드가 통과하는 기본 오류 규칙을 검사한다. 기존 unittest에 수집→실험 정적 역의존, 실험 상호 의존, CLI 경계와 합성 데이터의 형식·시간 순서·미래 입력 독립성을 추가한다. 기존 수집·분석·저장 회귀와 대표 위반으로 검사한다.
+
 ## QP-16 전체 보유 기간 기준 방어 ETF 재평가
 
 - [Analytics 작업](https://marcel615.atlassian.net/browse/QP-16) · [명세 작업](https://marcel615.atlassian.net/browse/QP-17) · [공식 명세](https://github.com/marcel615/quantpilot-specs/blob/8178aa64543a93c4049354b7e52c4a54a03e478e/docs/analytics-spec.md#전체-보유-기간-기준-방어-etf-재평가)
