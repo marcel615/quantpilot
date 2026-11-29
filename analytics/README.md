@@ -54,7 +54,7 @@ python -m unittest discover -s verification -v
 
 ## 일봉 수익률 예측 실험
 
-이전 실험의 학습 데이터, 평가 기준, 결과는 [예측 모델 실험 기록](../docs/forecast-experiments.md)에 있다.
+실험 조건·결과·재현 근거는 Hansam의 `discussion-logging`으로 [Confluence 프로젝트 논의](https://marcel615.atlassian.net/wiki/spaces/QP/pages/6488065)의 날짜별 페이지에 기록한다. 기존 예측 실험은 [2026-11-24 기록](https://marcel615.atlassian.net/wiki/spaces/QP/pages/9240578)에서 확인한다.
 
 [QP-8](https://marcel615.atlassian.net/browse/QP-8)은 NVDA·SPY의 2024년 IEX 일봉으로 뉴욕 장 마감 시점의 다음 거래일 수익률을 예측한다. [공식 분석 명세](https://github.com/marcel615/quantpilot-specs/blob/9ca53e9ed4f327d0b293bf43709f09a273be09fd/docs/analytics-spec.md#첫-일봉-기반-수익률-예측-실험)를 따른다.
 

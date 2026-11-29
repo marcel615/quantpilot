@@ -1,6 +1,6 @@
 development:
   base_branch: develop
-  branch_prefix: 'codex/'
+  branch_prefix: 'feature/'
   protected_branches: [main, develop]
 
 specs:
