@@ -1,0 +1,60 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #182b25;
+  background: #f3f6f3;
+  line-height: 1.6;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: clamp(1rem, 10vh, 6rem) auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  background: white;
+}
+
+h1 {
+  margin-top: 0;
+  line-height: 1.2;
+}
+
+button {
+  padding: 0.55rem 1rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: #164f40;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 0;
+}
+
+dl > div {
+  padding: 0.75rem 1rem;
+  background: #edf5ee;
+}
+
+dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+[role="alert"] {
+  color: #a02b28;
+}
