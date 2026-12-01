@@ -24,7 +24,7 @@ Python 3.12, JDK 17, Node.js 22.12 이상이 필요합니다. 첫 백엔드 실�
 
 Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 분석은 **포트폴리오 분석 → 합성 분석 예제**(`#/analysis/demo`)에서 **예제 분석 실행**을 선택합니다. 합성 가격의 누적 수익률 10%와 최대 낙폭 25%가 표시됩니다. Python 프로세스를 중지한 뒤 다시 실행하면 분석 실패 안내가 표시됩니다. 서비스는 로컬 개발용이며 예제에 시세 공급자 자격 증명이 필요하지 않습니다.
 
-백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 빌드는 `frontend/`에서 `npm run build`로 실행합니다.
+백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 타입 검사는 `frontend/`에서 `npm run typecheck`로 실행합니다. `npm run build`는 타입 검사와 Vite 프로덕션 빌드를 순서대로 실행합니다.
 
 기본 개발 브랜치는 `develop`, 안정 버전 브랜치는 `main`입니다. [Hansam 프로젝트 설정](hansam.yaml)은 [Jira QP 보드](https://marcel615.atlassian.net/jira/software/projects/QP/boards/35)와 연결합니다. 날짜별 개발 기록은 [Confluence 프로젝트 논의](https://marcel615.atlassian.net/wiki/spaces/QP/pages/6488065)에서 확인합니다.
 
