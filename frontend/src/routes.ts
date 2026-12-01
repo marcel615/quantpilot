@@ -1,0 +1,46 @@
+import type { ComponentType } from 'react';
+import { parseExampleSymbol, type ExampleSymbol, type SymbolProps } from './exampleSymbols';
+import { Analysis, Compare } from './screens/Analysis';
+import AnalysisDemo from './screens/AnalysisDemo';
+import { Dashboard } from './screens/Dashboard';
+import { Market, MarketDetail, Watchlist } from './screens/Market';
+import { Alerts, NotFound, Settings } from './screens/OtherScreens';
+import { Holdings, InvestmentPlan, PortfolioManagement, Portfolios } from './screens/Portfolios';
+
+type ScreenDefinition = { title: string; Screen: ComponentType<SymbolProps> };
+
+const screens = {
+  '/': { title: '대시보드', Screen: Dashboard },
+  '/market': { title: '시장·종목', Screen: Market },
+  '/market/detail': { title: '종목 상세', Screen: MarketDetail },
+  '/watchlist': { title: '관심 종목', Screen: Watchlist },
+  '/analysis': { title: '포트폴리오 분석', Screen: Analysis },
+  '/analysis/compare': { title: '투자 성향별 추천 비교', Screen: Compare },
+  '/analysis/demo': { title: 'QuantPilot 분석 예제', Screen: AnalysisDemo },
+  '/portfolios': { title: '내 포트폴리오', Screen: Portfolios },
+  '/portfolios/plan': { title: '투자 계획 저장', Screen: InvestmentPlan },
+  '/portfolios/holdings': { title: '실제 보유 자산 등록', Screen: Holdings },
+  '/portfolios/management': { title: '성과·비중·리밸런싱', Screen: PortfolioManagement },
+  '/alerts': { title: '알림', Screen: Alerts },
+  '/settings': { title: '설정', Screen: Settings },
+} satisfies Record<string, ScreenDefinition>;
+
+type RoutePath = keyof typeof screens;
+type SymbolPath = '/market/detail' | '/analysis' | '/analysis/compare';
+export type RouteDestination = RoutePath | `${SymbolPath}?symbol=${ExampleSymbol}`;
+
+const menuPaths = ['/', '/market', '/watchlist', '/analysis', '/portfolios', '/alerts', '/settings'] satisfies RoutePath[];
+export const menus = menuPaths.map((path) => ({ path, label: screens[path].title }));
+
+function isRoutePath(path: string): path is RoutePath {
+  return Object.hasOwn(screens, path);
+}
+
+export function resolveLocation(location: string) {
+  const [route, query] = location.split('?', 2);
+  const path = route || '/';
+  const symbol = parseExampleSymbol(new URLSearchParams(query).get('symbol'));
+  const screen = isRoutePath(path) ? screens[path] : { title: '페이지를 찾을 수 없습니다', Screen: NotFound };
+
+  return { path, symbol, ...screen };
+}

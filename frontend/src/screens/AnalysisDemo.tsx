@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+
+type AnalysisDemoResult = {
+  cumulativeReturn: number;
+  maximumDrawdown: number;
+};
 
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 2 });
 
 export default function AnalysisDemo() {
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState<AnalysisDemoResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -16,7 +21,8 @@ export default function AnalysisDemo() {
       if (!response.ok) {
         throw new Error('Analysis request failed');
       }
-      setResult(await response.json());
+      const analysis: AnalysisDemoResult = await response.json();
+      setResult(analysis);
     } catch {
       setFailed(true);
     } finally {
