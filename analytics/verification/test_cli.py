@@ -20,6 +20,8 @@ MARKET = ("market_data", "--symbols", "NVDA", "SPY", "--start", MARKET_DAYS[0],
           "--end", MARKET_DAYS[-1], "--save")
 PREDICT = ("forecast", "predict", "--history-start", "2024-12-01", "--as-of", "2025-01-02")
 DOWNSIDE = ("downside", "--candidates", "SPY", "--end", DOWNSIDE_DAYS[-1])
+STANDALONE = ("downside", "--standalone-performance", "--candidates", "SPY", "GLD", "IEF",
+              "--end", "2024-02-29")
 
 # Set only the provider addresses and then execute the real module as python -m would.
 BOOTSTRAP = """
@@ -70,6 +72,58 @@ class RuntimeVerification(unittest.TestCase):
 
     def observe(self, **values):
         print(json.dumps({"case": self._testMethodName, **values}, sort_keys=True), flush=True)
+
+    def test_standalone_price_performance(self):
+        class StandaloneProvider(Provider):
+            days = ("2019-02-28", "2021-03-01", "2023-06-01", "2024-02-29", "2024-03-01")
+            omitted_utc = {"GLD": "2019-03-01T00:00:00Z", "IEF": "2023-06-02T00:00:00Z"}
+
+            def __init__(self):
+                super().__init__("market")
+                self.days = type(self).days
+
+            def bar(self, symbol, day, mode):
+                bar = super().bar(symbol, day, mode)
+                price = (100, 120, 90, 108, 1 if self.change_future else 500)[self.days.index(day)]
+                bar.update(o=price, h=price, l=price, c=price)
+                return bar
+
+            def response(self, path, query):
+                status, payload = super().response(path, query)
+                if path == "/v2/stocks/bars" and status == 200:
+                    for symbol, bars in payload["bars"].items():
+                        bars[:] = [bar for bar in bars if bar["t"] != self.omitted_utc.get(symbol)]
+                return status, payload
+
+        provider = StandaloneProvider()
+        with provider.serve() as port:
+            report = json.loads(self.cli(port, *STANDALONE))
+            provider.change_future = True
+            self.assertEqual(report, json.loads(self.cli(port, *STANDALONE)))
+            self.assertTrue(all(query["end"].startswith("2024-02-29")
+                                for _, query, _ in provider.calls))
+            missing = json.loads(self.cli(
+                port, "downside", "--standalone-performance", "--candidates", "IEF",
+                "--end", "2024-02-29", code=1,
+            ))
+            self.assertEqual(missing["status"], "insufficient_data")
+
+        self.assertEqual(report["status"], "partial_data")
+        three, five = (report["windows"][window] for window in ("3y", "5y"))
+        self.assertEqual((three["requested_start"], three["first_session"], three["expected_sessions"]),
+                         ("2021-02-28", "2021-03-01", 3))
+        self.assertEqual((five["requested_start"], five["first_session"], five["expected_sessions"]),
+                         ("2019-02-28", "2019-02-28", 4))
+        self.assertEqual(three["candidates"]["SPY"]["metrics"],
+                         {"cumulative_return": -0.1, "maximum_drawdown": 0.25})
+        self.assertEqual(five["candidates"]["SPY"]["metrics"],
+                         {"cumulative_return": 0.08, "maximum_drawdown": 0.25})
+        self.assertEqual(three["candidates"]["GLD"]["status"], "available")
+        self.assertIsNone(five["candidates"]["GLD"]["metrics"])
+        self.assertEqual(five["candidates"]["GLD"]["missing_dates"], ["2019-02-28"])
+        self.assertEqual(three["candidates"]["IEF"]["missing_dates"], ["2023-06-01"])
+        self.observe(status=report["status"], three_year=three["candidates"]["SPY"]["metrics"],
+                     five_year=five["candidates"]["SPY"]["metrics"])
 
     def test_market_publication_and_repeatability(self):
         provider = Provider("market")

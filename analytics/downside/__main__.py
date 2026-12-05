@@ -14,6 +14,7 @@ from market_data.pipeline import OHLCV, Query, collect_mode, trading_days
 
 from .experiment import HOLDING, SELECTION_END, compare, input_digest
 from .holding_period import evaluate_holding_period
+from .standalone_performance import LOOKBACK_YEARS, evaluate_standalone, years_before
 from .weight_study import compare_weight_study_universes, evaluate_weight_study
 
 
@@ -41,7 +42,8 @@ def require_completed_session(calendar, day, now):
 
 
 def run(get, query, now, holdings=None, *, allocation_comparison=False, weight_study=False,
-        expanded_weight_study=False, holding_period_study=False, holding=HOLDING):
+        expanded_weight_study=False, holding_period_study=False, holding=HOLDING,
+        standalone_performance=False):
     zone = ZoneInfo("America/New_York")
     _, calendar = fetch_calendar(get, query.start, query.end)
     days = sorted(trading_days(calendar, query))
@@ -59,7 +61,9 @@ def run(get, query, now, holdings=None, *, allocation_comparison=False, weight_s
             closes[symbol][day] = Decimal(values[OHLCV.index("close")])
     holding_symbols = (holding,) if holdings is None else holdings
     candidates = tuple(symbol for symbol in query.symbols if symbol not in holding_symbols)
-    if expanded_weight_study:
+    if standalone_performance:
+        evaluation = evaluate_standalone(closes, days, query.end)
+    elif expanded_weight_study:
         baseline = tuple(symbol for symbol in candidates if symbol in ALLOCATION_COMPARISON_CANDIDATES)
         evaluation = compare_weight_study_universes(closes, days, baseline, candidates)
     elif holding_period_study:
@@ -111,7 +115,7 @@ def main(argv=None):
     parser.add_argument("--holding", metavar="TICKER",
                         help="Single reference ticker for --holding-period-study (default: NVDA).")
     parser.add_argument("--end", type=date.fromisoformat, required=True, metavar="YYYY-MM-DD",
-                        help="Last completed New York trading session to evaluate in 2026.")
+                        help="Last completed New York trading session (in 2026 for allocation studies).")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--compare-allocations", action="store_true",
                        help="Compare NVDA/SPY with cash, one portfolio ETF and two individual ETFs.")
@@ -121,6 +125,8 @@ def main(argv=None):
                        help="Compare the original and expanded fixed ETF universes for NVDA.")
     modes.add_argument("--holding-period-study", action="store_true",
                        help="Evaluate defensive ETF allocations over the full holding period.")
+    modes.add_argument("--standalone-performance", action="store_true",
+                       help="Report each candidate's own three- and five-year price performance.")
     args = parser.parse_args(argv)
     if args.holding is not None and not args.holding_period_study:
         parser.error("--holding requires --holding-period-study")
@@ -148,20 +154,31 @@ def main(argv=None):
         parser.error(str(error))
     if args.compare_allocations:
         holdings = {"NVDA": Decimal(50), "SPY": Decimal(50)}
-    holding_symbols = (holding,) if holdings is None else tuple(holdings)
-    if not fixed_universe and (
-        not 1 <= len(args.candidates) <= 10 or set(holding_symbols).intersection(args.candidates)
-    ):
-        parser.error("provide 1 to 10 candidates distinct from the reference holdings")
-    if not SELECTION_END < args.end <= VALIDATION_END_LIMIT:
-        parser.error("--end must be a 2026 trading date")
+    history_start = HISTORY_START
+    if args.standalone_performance:
+        if args.holdings or not 1 <= len(args.candidates) <= 10:
+            parser.error("--standalone-performance uses 1 to 10 candidates and no --holdings")
+        if args.end.year <= max(LOOKBACK_YEARS):
+            parser.error("--end must allow a five-year lookback")
+        history_start = years_before(args.end, max(LOOKBACK_YEARS))
+        symbols = args.candidates
+    else:
+        holding_symbols = (holding,) if holdings is None else tuple(holdings)
+        if not fixed_universe and (
+            not 1 <= len(args.candidates) <= 10 or set(holding_symbols).intersection(args.candidates)
+        ):
+            parser.error("provide 1 to 10 candidates distinct from the reference holdings")
+        if not SELECTION_END < args.end <= VALIDATION_END_LIMIT:
+            parser.error("--end must be a 2026 trading date")
+        symbols = (*holding_symbols, *args.candidates)
     try:
-        query = Query((*holding_symbols, *args.candidates), HISTORY_START, args.end)
+        query = Query(tuple(symbols), history_start, args.end)
         client = Alpaca(os.getenv("APCA_API_KEY_ID"), os.getenv("APCA_API_SECRET_KEY"))
         report = run(client.get, query, datetime.now().astimezone(), holdings,
                      allocation_comparison=args.compare_allocations, weight_study=args.weight_study,
                      expanded_weight_study=args.expanded_weight_study,
-                     holding_period_study=args.holding_period_study, holding=holding)
+                     holding_period_study=args.holding_period_study, holding=holding,
+                     standalone_performance=args.standalone_performance)
     except ZoneInfoNotFoundError:
         print("Install tzdata to provide the America/New_York time zone.", file=sys.stderr)
         return 1
@@ -169,7 +186,7 @@ def main(argv=None):
         report = {
             "status": "insufficient_data",
             "reason": str(error),
-            "requested_start": HISTORY_START.isoformat(),
+            "requested_start": history_start.isoformat(),
             "requested_end": args.end.isoformat(),
             "input_candidates": args.candidates,
         }
