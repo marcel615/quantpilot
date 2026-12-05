@@ -19,7 +19,7 @@ Python 3.12, JDK 17, Node.js 22.12 이상이 필요합니다. 첫 백엔드 실�
 | 구성 요소 | 설치 및 실행 | 주소 |
 |---|---|---|
 | Python 예제 분석 | `cd analytics`, `python -m analysis_demo` | `127.0.0.1:8001` |
-| Spring Boot | `cd backend`, Windows PowerShell에서 `.\gradlew.bat bootRun`, macOS·Linux에서 `./gradlew bootRun` | `127.0.0.1:8080` |
+| Spring Boot | 기본 예제는 `cd backend` 후 Windows에서 `.\gradlew.bat bootRun`, macOS·Linux에서 `./gradlew bootRun`. DB를 연결하려면 아래 PostgreSQL 절차 사용 | `127.0.0.1:8080` |
 | React | `cd frontend`, `npm ci`, `npm run dev` | `127.0.0.1:5173` |
 
 Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 분석은 **포트폴리오 분석 → 합성 분석 예제**(`#/analysis/demo`)에서 **예제 분석 실행**을 선택합니다. 합성 가격의 누적 수익률 10%와 최대 낙폭 25%가 표시됩니다. Python 프로세스를 중지한 뒤 다시 실행하면 분석 실패 안내가 표시됩니다. 서비스는 로컬 개발용이며 예제에 시세 공급자 자격 증명이 필요하지 않습니다.
@@ -28,20 +28,23 @@ Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 �
 
 ### PostgreSQL 개발 환경
 
-Docker Compose와 실행 중인 Docker 엔진이 필요합니다. 저장소 루트에서 로컬 DB 암호를 환경 변수에 설정합니다.
+Docker Compose와 실행 중인 Docker 엔진이 필요합니다. 저장소 루트에 `.env`가 없으면 [예시 파일](.env.example)을 `.env`로 복사합니다. 새 DB에는 로컬 전용 암호를 생성해 `SPRING_DATASOURCE_PASSWORD`에 넣고, 기존 DB 볼륨이 있으면 처음 설정한 암호를 그대로 사용합니다. 값에 공백, `#`, `$`가 있으면 작은따옴표로 감싸고 한 줄에 작성합니다. 실제 `.env`는 Git에서 제외됩니다.
 
-- PowerShell 7에서 `$env:SPRING_DATASOURCE_PASSWORD = Read-Host '로컬 DB 암호' -MaskInput`
-- Bash에서 `read -rsp '로컬 DB 암호: ' SPRING_DATASOURCE_PASSWORD; export SPRING_DATASOURCE_PASSWORD`
+저장소 루트에서 PostgreSQL을 시작합니다.
 
-같은 터미널에서 `docker compose up -d --wait postgres`로 PostgreSQL 17을 시작합니다. 이어 Spring Boot에 연결 정보를 설정합니다.
+```sh
+docker compose up -d --wait postgres
+```
 
-| 환경 변수 | 로컬 개발 값 |
-|---|---|
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://127.0.0.1:5432/quantpilot` |
-| `SPRING_DATASOURCE_USERNAME` | `quantpilot` |
-| `SPRING_DATASOURCE_PASSWORD` | Compose 시작 시 설정한 암호 |
+이어서 같은 위치에서 PostgreSQL을 사용하는 Spring Boot를 시작합니다.
 
-`backend/`에서 PowerShell은 `.\gradlew.bat bootRun --args="--spring.profiles.active=postgres"`, macOS·Linux는 `./gradlew bootRun --args="--spring.profiles.active=postgres"`를 실행합니다. 포트가 사용 중이면 Compose를 시작하기 전에 `QUANTPILOT_DB_PORT`를 지정하고 JDBC URL의 포트도 맞춥니다. 볼륨을 처음 만들 때의 암호가 DB에 유지됩니다. `docker compose down`으로 컨테이너를 내리면 로컬 데이터는 볼륨에 남습니다.
+```sh
+node scripts/run-local-postgres.mjs
+```
+
+두 명령은 모두 루트 `.env`를 사용하며 셸에 같은 이름의 변수가 있으면 셸 값이 우선합니다. `QUANTPILOT_DB_PORT`의 기본값은 `5432`입니다. 포트가 사용 중이면 `.env`에서 한 번 변경해 두 명령에 적용합니다. Spring Boot의 JDBC URL과 사용자명은 필요할 때 기존 셸 변수 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`으로 지정할 수 있습니다.
+
+React와 Python 합성 예제는 위 실행 표를 따릅니다. Vite는 프론트엔드 디렉터리에서 실행하며 루트 `.env`를 읽지 않습니다. 실제 Alpaca 데이터 사용 방법은 [Analytics 안내](analytics/README.md#iex-일봉-수집)를 참고합니다. `docker compose down`으로 컨테이너를 내려도 데이터는 볼륨에 남습니다.
 
 Flyway는 `backend/src/main/resources/db/migration/`의 SQL을 적용합니다. 새 테이블은 `quantpilot` 스키마에 추가하고, 적용된 파일에 변경이 필요하면 새 버전의 마이그레이션을 만듭니다. Hibernate는 매핑을 검증합니다. 기본 합성 분석 실행은 위 실행 표대로 사용할 수 있습니다. 백엔드 전체 테스트는 Docker 엔진에서 테스트 전용 PostgreSQL을 시작하므로 별도 Compose 인스턴스가 필요하지 않습니다.
 

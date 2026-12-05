@@ -12,7 +12,9 @@ QuantPilot의 시장 데이터 처리, 투자 전략 백테스트, 분석 산출
 
 Python 3.12에서 `analytics/`를 기준으로 실행한다. Windows에서 `America/New_York` 시간대 데이터가 없으면 `python -m pip install tzdata`로 설치한다.
 
-`APCA_API_KEY_ID`와 `APCA_API_SECRET_KEY`를 현재 세션에 설정한다. Alpaca Basic Paper의 IEX 피드와 Paper 거래일 달력을 사용한다. 두 조정 모드에서 정확한 입력 종목만 조회하며 과거 티커 매핑은 비활성화한다. 공급원 선정 근거와 합의 이력은 [QP-5 공급원 비교](https://marcel615.atlassian.net/wiki/spaces/QP/pages/3899708/QP-5)에 있다.
+Alpaca 대시보드의 Paper 계정에서 발급한 `APCA_API_KEY_ID`와 `APCA_API_SECRET_KEY`를 저장소 루트의 `.env`에 넣는다. 파일을 처음 만들 때는 [루트 예시](../.env.example)를 복사한다. CLI는 셸, 기존 `analytics/.env`, 루트 `.env` 순서로 확인하며 두 값을 같은 위치에서 읽는다. 한 곳에 둘 중 하나만 설정하면 두 값을 함께 설정해야 한다는 오류를 표시한다. 합성 분석 예제와 모의 테스트는 개인 자격 증명 없이 실행할 수 있다.
+
+Alpaca Basic Paper의 IEX 피드와 Paper 거래일 달력을 사용한다. 두 조정 모드에서 정확한 입력 종목만 조회하며 과거 티커 매핑은 비활성화한다. 공급원 선정 근거와 합의 이력은 [QP-5 공급원 비교](https://marcel615.atlassian.net/wiki/spaces/QP/pages/3899708/QP-5)에 있다.
 
 ```text
 python -m market_data --symbols NVDA SPY --start 2024-01-01 --end 2024-12-31 --check-2024-sample

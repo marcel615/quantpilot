@@ -1,4 +1,7 @@
 .idea/
+.env
+.env.*
+!.env.example
 /backend/.gradle/
 /backend/build/
 /frontend/dist/

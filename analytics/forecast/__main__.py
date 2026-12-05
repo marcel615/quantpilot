@@ -3,7 +3,6 @@
 import argparse
 from datetime import date, datetime, time
 import json
-import os
 from pathlib import Path
 import platform
 import shlex
@@ -71,7 +70,7 @@ def main(argv=None):
                 raise DataError("--as-of must follow the 2024 experiment")
             query = Query(SYMBOLS, args.history_start, args.as_of)
             requested_at = datetime.now(ZoneInfo("America/New_York"))
-        client = Alpaca(os.getenv("APCA_API_KEY_ID"), os.getenv("APCA_API_SECRET_KEY"))
+        client = Alpaca.from_local_settings()
         result = collect(client.get, query)
         calendar = json.loads(result.calendar_body)
         days = sorted(trading_days(calendar, query))

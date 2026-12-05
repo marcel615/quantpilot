@@ -42,7 +42,8 @@ runpy.run_module(module, run_name="__main__", alter_sys=True)
 
 class RuntimeVerification(unittest.TestCase):
     def setUp(self):
-        self.root = Path(self.enterContext(TemporaryDirectory(prefix="quantpilot-runtime-")))
+        self.project = Path(self.enterContext(TemporaryDirectory(prefix="quantpilot-runtime-")))
+        self.root = self.project / "analytics"
         for name in ("market_data", "forecast", "downside"):
             shutil.copytree(ROOT / name, self.root / name, ignore=shutil.ignore_patterns("__pycache__"))
         self.env = {
@@ -50,6 +51,28 @@ class RuntimeVerification(unittest.TestCase):
             if key.upper() in {"SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "PATH"}
         }
         self.env.update(APCA_API_KEY_ID=FIXTURE_KEY, APCA_API_SECRET_KEY=FIXTURE_SECRET, NO_PROXY="*")
+
+    def test_market_cli_reads_root_env(self):
+        self.env.pop("APCA_API_KEY_ID")
+        self.env.pop("APCA_API_SECRET_KEY")
+        env_file = self.project / ".env"
+        env_file.write_text(f"APCA_API_KEY_ID={FIXTURE_KEY}\n", encoding="utf-8")
+
+        provider = Provider("market")
+        with provider.serve() as port:
+            self.cli(port, *MARKET, code=1, reason="APCA_API_SECRET_KEY in the project root .env")
+            env_file.write_text(
+                f"APCA_API_KEY_ID={FIXTURE_KEY}\nAPCA_API_SECRET_KEY={FIXTURE_SECRET}\n", encoding="utf-8",
+            )
+            self.env["APCA_API_KEY_ID"] = FIXTURE_KEY
+            self.cli(port, *MARKET, code=1, reason="APCA_API_SECRET_KEY in the shell environment")
+            self.env.pop("APCA_API_KEY_ID")
+            legacy_file = self.root / ".env"
+            legacy_file.write_text(f"APCA_API_KEY_ID={FIXTURE_KEY}\n", encoding="utf-8")
+            self.cli(port, *MARKET, code=1, reason="APCA_API_SECRET_KEY in analytics/.env")
+            legacy_file.unlink()
+            self.cli(port, *MARKET)
+        self.assertTrue(provider.calls)
 
     def cli(self, port, *args, code=0, reason=None):
         result = subprocess.run(

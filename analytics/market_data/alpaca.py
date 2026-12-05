@@ -4,9 +4,13 @@ from datetime import datetime, time
 from decimal import Decimal
 from http.client import HTTPException
 import json
+import os
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+from dotenv import dotenv_values
 
 
 class DataError(ValueError):
@@ -18,9 +22,26 @@ BARS_URL = "https://data.alpaca.markets/v2/stocks/bars"
 
 
 class Alpaca:
-    def __init__(self, key, secret):
+    @classmethod
+    def from_local_settings(cls):
+        names = ("APCA_API_KEY_ID", "APCA_API_SECRET_KEY")
+        if any(name in os.environ for name in names):
+            return cls(*(os.environ.get(name) for name in names), settings_location="the shell environment")
+
+        analytics = Path(__file__).resolve().parents[1]
+        for env_file, location in (
+            (analytics / ".env", "analytics/.env"),
+            (analytics.parent / ".env", "the project root .env"),
+        ):
+            values = dotenv_values(env_file, encoding="utf-8-sig", interpolate=False)
+            credentials = tuple(values.get(name) for name in names)
+            if any(credentials):
+                return cls(*credentials, settings_location=location)
+        return cls(None, None)
+
+    def __init__(self, key, secret, *, settings_location="the project root .env"):
         if not key or not secret:
-            raise DataError("Set APCA_API_KEY_ID and APCA_API_SECRET_KEY for Alpaca Paper.")
+            raise DataError(f"Set APCA_API_KEY_ID and APCA_API_SECRET_KEY in {settings_location} for Alpaca Paper.")
         self.key = key
         self.secret = secret
 
