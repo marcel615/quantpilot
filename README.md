@@ -26,6 +26,25 @@ Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 �
 
 백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 타입 검사는 `frontend/`에서 `npm run typecheck`로 실행합니다. `npm run build`는 타입 검사와 Vite 프로덕션 빌드를 순서대로 실행합니다.
 
+### PostgreSQL 개발 환경
+
+Docker Compose와 실행 중인 Docker 엔진이 필요합니다. 저장소 루트에서 로컬 DB 암호를 환경 변수에 설정합니다.
+
+- PowerShell 7에서 `$env:SPRING_DATASOURCE_PASSWORD = Read-Host '로컬 DB 암호' -MaskInput`
+- Bash에서 `read -rsp '로컬 DB 암호: ' SPRING_DATASOURCE_PASSWORD; export SPRING_DATASOURCE_PASSWORD`
+
+같은 터미널에서 `docker compose up -d --wait postgres`로 PostgreSQL 17을 시작합니다. 이어 Spring Boot에 연결 정보를 설정합니다.
+
+| 환경 변수 | 로컬 개발 값 |
+|---|---|
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://127.0.0.1:5432/quantpilot` |
+| `SPRING_DATASOURCE_USERNAME` | `quantpilot` |
+| `SPRING_DATASOURCE_PASSWORD` | Compose 시작 시 설정한 암호 |
+
+`backend/`에서 PowerShell은 `.\gradlew.bat bootRun --args="--spring.profiles.active=postgres"`, macOS·Linux는 `./gradlew bootRun --args="--spring.profiles.active=postgres"`를 실행합니다. 포트가 사용 중이면 Compose를 시작하기 전에 `QUANTPILOT_DB_PORT`를 지정하고 JDBC URL의 포트도 맞춥니다. 볼륨을 처음 만들 때의 암호가 DB에 유지됩니다. `docker compose down`으로 컨테이너를 내리면 로컬 데이터는 볼륨에 남습니다.
+
+Flyway는 `backend/src/main/resources/db/migration/`의 SQL을 적용합니다. 새 테이블은 `quantpilot` 스키마에 추가하고, 적용된 파일에 변경이 필요하면 새 버전의 마이그레이션을 만듭니다. Hibernate는 매핑을 검증합니다. 기본 합성 분석 실행은 위 실행 표대로 사용할 수 있습니다. 백엔드 전체 테스트는 Docker 엔진에서 테스트 전용 PostgreSQL을 시작하므로 별도 Compose 인스턴스가 필요하지 않습니다.
+
 기본 개발 브랜치는 `develop`, 안정 버전 브랜치는 `main`입니다. [Hansam 프로젝트 설정](hansam.yaml)은 [Jira QP 보드](https://marcel615.atlassian.net/jira/software/projects/QP/boards/35)와 연결합니다. 날짜별 개발 기록은 [Confluence 프로젝트 논의](https://marcel615.atlassian.net/wiki/spaces/QP/pages/6488065)에서 확인합니다.
 
 기능의 완료 조건에 필요한 명세·Analytics 변경을 같은 Jira Task와 PR에서 처리합니다. 공식 명세는 승인 후 같은 PR에 반영합니다. Task·Epic별 설계 결정과 계약 변경 협의는 [기획 및 설계](https://marcel615.atlassian.net/wiki/spaces/QP/pages/4161542), 운영 흐름은 [프로젝트 안내](https://marcel615.atlassian.net/wiki/spaces/QP/pages/3866634)에서 확인합니다.
