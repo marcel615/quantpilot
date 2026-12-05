@@ -6,7 +6,7 @@ export function App() {
   const [location, setLocation] = useState(() => window.location.hash.slice(1));
   const heading = useRef<HTMLHeadingElement>(null);
   const previousLocation = useRef(location);
-  const { path, symbol, title, Screen } = resolveLocation(location);
+  const { path, symbol, selectedSymbols, title, Screen } = resolveLocation(location);
 
   useEffect(() => {
     function syncLocation() {
@@ -26,8 +26,8 @@ export function App() {
   }, [location, path, title]);
 
   return (
-    <Layout path={path} title={title} heading={heading}>
-      <Screen key={path} symbol={symbol} />
+    <Layout path={path} title={title} heading={heading} selectedSymbols={selectedSymbols}>
+      <Screen key={path} symbol={symbol} selectedSymbols={selectedSymbols} />
     </Layout>
   );
 }

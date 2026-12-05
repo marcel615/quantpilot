@@ -4,7 +4,10 @@ export const exampleSymbols = {
 } as const;
 
 export type ExampleSymbol = keyof typeof exampleSymbols;
-export type SymbolProps = { symbol: ExampleSymbol | null };
+export type SymbolProps = {
+  symbol: ExampleSymbol | null;
+  selectedSymbols: readonly ExampleSymbol[];
+};
 
 function isExampleSymbol(value: string): value is ExampleSymbol {
   return Object.hasOwn(exampleSymbols, value);
