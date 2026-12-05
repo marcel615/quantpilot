@@ -1,14 +1,16 @@
 import type { ReactNode, RefObject } from 'react';
-import { menus } from '../routes';
+import type { ExampleSymbol } from '../exampleSymbols';
+import { menus, selectionPath } from '../routes';
 
 type LayoutProps = {
   path: string;
   title: string;
   heading: RefObject<HTMLHeadingElement | null>;
   children: ReactNode;
+  selectedSymbols: readonly ExampleSymbol[];
 };
 
-export function Layout({ path, title, heading, children }: LayoutProps) {
+export function Layout({ path, title, heading, children, selectedSymbols }: LayoutProps) {
   return (
     <div className="layout">
       <a className="skip" href="#main" onClick={(event) => {
@@ -20,7 +22,8 @@ export function Layout({ path, title, heading, children }: LayoutProps) {
         <nav aria-label="주 메뉴">
           {menus.map(({ path: to, label }) => {
             const current = path === to ? 'page' : path.startsWith(to + '/') ? 'location' : undefined;
-            return <a key={to} href={'#' + to} aria-current={current}>{label}</a>;
+            const destination = to === '/market' || to === '/analysis' ? selectionPath(to, selectedSymbols) : to;
+            return <a key={to} href={'#' + destination} aria-current={current}>{label}</a>;
           })}
         </nav>
       </header>

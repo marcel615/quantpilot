@@ -26,8 +26,20 @@ const screens = {
 } satisfies Record<string, ScreenDefinition>;
 
 type RoutePath = keyof typeof screens;
-type SymbolPath = '/market/detail' | '/analysis' | '/analysis/compare';
-export type RouteDestination = RoutePath | `${SymbolPath}?symbol=${ExampleSymbol}`;
+type SelectionPath = '/market' | '/analysis' | '/analysis/compare';
+export type RouteDestination = RoutePath | `${SelectionPath}?${string}` | `/market/detail?symbol=${string}`;
+
+export function selectionPath(path: SelectionPath, symbols: readonly ExampleSymbol[]): RouteDestination {
+  if (symbols.length === 0) return path;
+  const parameter = path === '/market' ? 'selected' : 'symbol';
+  const query = symbols.map((symbol) => `${parameter}=${symbol}`).join('&');
+  return `${path}?${query}`;
+}
+
+export function marketDetailPath(symbol: ExampleSymbol, selected: readonly ExampleSymbol[]): RouteDestination {
+  const query = selected.map((item) => `&selected=${item}`).join('');
+  return `/market/detail?symbol=${symbol}${query}`;
+}
 
 const menuPaths = ['/', '/market', '/watchlist', '/analysis', '/portfolios', '/alerts', '/settings'] satisfies RoutePath[];
 export const menus = menuPaths.map((path) => ({ path, label: screens[path].title }));
@@ -39,8 +51,18 @@ function isRoutePath(path: string): path is RoutePath {
 export function resolveLocation(location: string) {
   const [route, query] = location.split('?', 2);
   const path = route || '/';
-  const symbol = parseExampleSymbol(new URLSearchParams(query).get('symbol'));
+  const params = new URLSearchParams(query);
+  const symbol = parseExampleSymbol(params.get('symbol'));
+  const isAnalysis = path === '/analysis' || path === '/analysis/compare';
+  const isMarket = path === '/market' || path === '/market/detail';
+  const selectedSymbols = new Set<ExampleSymbol>();
+  if (isAnalysis || isMarket) {
+    for (const value of params.getAll(isAnalysis ? 'symbol' : 'selected')) {
+      const selected = parseExampleSymbol(value);
+      if (selected) selectedSymbols.add(selected);
+    }
+  }
   const screen = isRoutePath(path) ? screens[path] : { title: '페이지를 찾을 수 없습니다', Screen: NotFound };
 
-  return { path, symbol, ...screen };
+  return { path, symbol, selectedSymbols: [...selectedSymbols], ...screen };
 }
