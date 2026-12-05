@@ -128,3 +128,11 @@ python -m downside --holding-period-study --end 2026-11-24
 ```
 
 `windows`에 기간, ETF·비중별 선정 지표, 선택 결과와 고정된 이후 구간의 조합별 성과가 나온다. 급락일 지표와 표본 충족 여부도 표시한다.
+
+다른 보유 희망 종목을 검증하려면 `--holding`에 미국 종목 티커를 대문자로 지정한다. 결과의 `holding`에 검증한 티커가 표시된다.
+
+```powershell
+python -m downside --holding-period-study --holding SPY --end 2026-11-24
+```
+
+선정 기간, 검증 구간, 비교 기준은 위 NVDA 실행과 같다. 지정한 종목이 고정 ETF 후보군에 포함되어 있으면 그 종목을 후보에서 제외한다.

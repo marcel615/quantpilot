@@ -68,6 +68,15 @@ class HoldingPeriodTests(unittest.TestCase):
         self.assertEqual(missing["status"], "insufficient_data")
         self.assertEqual(missing["candidates"]["FLAT"]["exclusion_reason"], "no_selection_prices")
 
+    def test_reports_missing_validation_prices_for_the_configured_holding(self):
+        self.closes["MSFT"] = self.closes.pop("NVDA")
+        del self.closes["MSFT"][self.days[3]]
+        report = evaluate_holding_period(self.closes, self.days, ("AAA",), holding="MSFT")
+        self.assertEqual(report["holding"], "MSFT")
+        window = report["windows"]["2025"]
+        self.assertEqual(window["status"], "insufficient_data")
+        self.assertEqual(window["missing_validation_dates"], {"MSFT": ["2025-01-02"]})
+
     def test_path_counts_initial_peak_and_compounds_in_order(self):
         self.assertEqual(
             path_performance([Fraction(-1, 10), Fraction(1, 5), Fraction(-1, 20)]),

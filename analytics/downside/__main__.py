@@ -41,7 +41,7 @@ def require_completed_session(calendar, day, now):
 
 
 def run(get, query, now, holdings=None, *, allocation_comparison=False, weight_study=False,
-        expanded_weight_study=False, holding_period_study=False):
+        expanded_weight_study=False, holding_period_study=False, holding=HOLDING):
     zone = ZoneInfo("America/New_York")
     _, calendar = fetch_calendar(get, query.start, query.end)
     days = sorted(trading_days(calendar, query))
@@ -57,13 +57,13 @@ def run(get, query, now, holdings=None, *, allocation_comparison=False, weight_s
     for (symbol, day), values in split.items():
         if (symbol, day) in raw:
             closes[symbol][day] = Decimal(values[OHLCV.index("close")])
-    holding_symbols = (HOLDING,) if holdings is None else holdings
+    holding_symbols = (holding,) if holdings is None else holdings
     candidates = tuple(symbol for symbol in query.symbols if symbol not in holding_symbols)
     if expanded_weight_study:
         baseline = tuple(symbol for symbol in candidates if symbol in ALLOCATION_COMPARISON_CANDIDATES)
         evaluation = compare_weight_study_universes(closes, days, baseline, candidates)
     elif holding_period_study:
-        evaluation = evaluate_holding_period(closes, days, candidates)
+        evaluation = evaluate_holding_period(closes, days, candidates, holding=holding)
     elif weight_study:
         evaluation = evaluate_weight_study(closes, days, candidates)
     else:
@@ -108,6 +108,8 @@ def main(argv=None):
     parser.add_argument("--candidates", nargs="+", metavar="TICKER")
     parser.add_argument("--holdings", nargs="+", metavar="TICKER=PERCENT",
                         help="Two or three reference holdings. Omit to use NVDA as the reference.")
+    parser.add_argument("--holding", metavar="TICKER",
+                        help="Single reference ticker for --holding-period-study (default: NVDA).")
     parser.add_argument("--end", type=date.fromisoformat, required=True, metavar="YYYY-MM-DD",
                         help="Last completed New York trading session to evaluate in 2026.")
     modes = parser.add_mutually_exclusive_group()
@@ -120,12 +122,15 @@ def main(argv=None):
     modes.add_argument("--holding-period-study", action="store_true",
                        help="Evaluate defensive ETF allocations over the full holding period.")
     args = parser.parse_args(argv)
+    if args.holding is not None and not args.holding_period_study:
+        parser.error("--holding requires --holding-period-study")
+    holding = HOLDING if args.holding is None else args.holding
     fixed_universe = args.expanded_weight_study or args.holding_period_study
     if fixed_universe:
         mode = "--holding-period-study" if args.holding_period_study else "--expanded-weight-study"
         if args.end != ALLOCATION_COMPARISON_END or args.candidates or args.holdings:
-            parser.error(f"{mode} uses --end 2026-11-24 and a fixed NVDA and ETF universe")
-        args.candidates = sorted(EXPANDED_WEIGHT_STUDY_CANDIDATES)
+            parser.error(f"{mode} uses --end 2026-11-24 and does not accept --candidates or --holdings")
+        args.candidates = sorted(EXPANDED_WEIGHT_STUDY_CANDIDATES - {holding})
     elif not args.candidates:
         parser.error("the following arguments are required: --candidates")
     if args.compare_allocations or args.weight_study:
@@ -143,7 +148,7 @@ def main(argv=None):
         parser.error(str(error))
     if args.compare_allocations:
         holdings = {"NVDA": Decimal(50), "SPY": Decimal(50)}
-    holding_symbols = (HOLDING,) if holdings is None else tuple(holdings)
+    holding_symbols = (holding,) if holdings is None else tuple(holdings)
     if not fixed_universe and (
         not 1 <= len(args.candidates) <= 10 or set(holding_symbols).intersection(args.candidates)
     ):
@@ -156,7 +161,7 @@ def main(argv=None):
         report = run(client.get, query, datetime.now().astimezone(), holdings,
                      allocation_comparison=args.compare_allocations, weight_study=args.weight_study,
                      expanded_weight_study=args.expanded_weight_study,
-                     holding_period_study=args.holding_period_study)
+                     holding_period_study=args.holding_period_study, holding=holding)
     except ZoneInfoNotFoundError:
         print("Install tzdata to provide the America/New_York time zone.", file=sys.stderr)
         return 1
@@ -170,6 +175,8 @@ def main(argv=None):
         }
         if holdings is not None:
             report["holdings_percent"] = {symbol: str(weight) for symbol, weight in holdings.items()}
+        if args.holding is not None:
+            report["holding"] = holding
         print(json.dumps(report, indent=2))
         return 1
     print(json.dumps(report, indent=2, allow_nan=False))

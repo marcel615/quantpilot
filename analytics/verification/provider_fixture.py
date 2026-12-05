@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 MARKET_DAYS = ("2024-06-07", "2024-06-10")
 DOWNSIDE_DAYS = ("2025-12-29", "2025-12-31", "2026-01-02", "2026-01-05")
+HOLDING_PERIOD_DAYS = ("2024-12-30", "2024-12-31", *DOWNSIDE_DAYS[:2], "2026-01-02", "2026-11-24")
 HOLIDAYS = {
     "2024-01-01", "2024-01-15", "2024-02-19", "2024-03-29", "2024-05-27",
     "2024-06-19", "2024-07-04", "2024-09-02", "2024-11-28", "2024-12-25",
@@ -30,7 +31,10 @@ def forecast_days():
 class Provider:
     def __init__(self, dataset):
         self.dataset = dataset
-        self.days = {"market": MARKET_DAYS, "forecast": forecast_days(), "downside": DOWNSIDE_DAYS}[dataset]
+        self.days = {
+            "market": MARKET_DAYS, "forecast": forecast_days(), "downside": DOWNSIDE_DAYS,
+            "holding_period": HOLDING_PERIOD_DAYS,
+        }[dataset]
         self.calls = []
         self.fail_second_page = False
         self.extra_day = False
@@ -45,6 +49,12 @@ class Provider:
         if self.dataset == "downside":
             prices = ("100", "90", "81", "72.9") if symbol == "NVDA" else (
                 ("100", "100", "90", "81") if self.change_future else ("100", "100", "110", "121")
+            )
+            close = Decimal(prices[self.days.index(day)])
+        if self.dataset == "holding_period":
+            prices = ("100", "90", "81", "72.9", "65.61", "59.049") if symbol == "SPY" else (
+                ("100", "110", "121", "133.1", "60", "30") if self.change_future else
+                ("100", "110", "121", "133.1", "146.41", "161.051")
             )
             close = Decimal(prices[self.days.index(day)])
 
