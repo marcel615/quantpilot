@@ -205,3 +205,46 @@ class RuntimeVerification(unittest.TestCase):
                                    -2.0)
         self.observe(exit=0, status=report["status"], downside_days=2, candidate_excess_pp=excess,
                      changed_candidate_excess_pp=-2.0)
+
+    def test_holding_period_uses_the_selected_reference_through_validation(self):
+        provider = Provider("holding_period")
+        args = ("downside", "--holding-period-study", "--end", "2026-11-24")
+        with provider.serve() as port:
+            legacy = json.loads(self.cli(port, *args))
+            self.assertEqual(legacy, json.loads(self.cli(port, *args, "--holding", "NVDA")))
+            self.assertEqual(legacy["holding"], "NVDA")
+            self.assertEqual(len(legacy["input_candidates"]), 35)
+            self.assertEqual(legacy["windows"]["2026"]["status"], "no_suitable_candidate")
+
+            provider.calls.clear()
+            report = json.loads(self.cli(port, *args, "--holding", "SPY"))
+            self.assertEqual(report["holding"], "SPY")
+            self.assertEqual(set(report["input_candidates"]), set(legacy["input_candidates"]) - {"SPY"})
+            bars_calls = [q for path, q, _ in provider.calls if path.endswith("/bars")]
+            self.assertEqual(len(bars_calls), 4)
+            for query in bars_calls:
+                self.assertEqual(set(query["symbols"].split(",")), set(legacy["input_candidates"]))
+            self.assertEqual(set(report["windows"]), {"2025", "2026"})
+            window = report["windows"]["2026"]
+            self.assertEqual(window["status"], "evaluated")
+            self.assertEqual((window["selected"]["symbol"], window["selected"]["weight_percent"]), ("AGG", 20))
+            for allocation, expected in (("holding_only", -0.19), ("with_cash", -0.1536), ("with_etf", -0.1164)):
+                self.assertAlmostEqual(window["allocations"][allocation]["cumulative_return"], expected)
+                self.assertAlmostEqual(window["allocations"][allocation]["maximum_drawdown"], -expected)
+            self.assertTrue(window["validation_target_met"])
+
+            provider.change_future = True
+            changed = json.loads(self.cli(port, *args, "--holding", "SPY"))["windows"]["2026"]
+            self.assertEqual(changed["selected"], window["selected"])
+            self.assertEqual(changed["downside_threshold"], window["downside_threshold"])
+            self.assertFalse(changed["validation_target_met"])
+
+            provider.calls.clear()
+            failure = json.loads(self.cli(port, *args, "--holding", "spy", code=1))
+            self.assertEqual(failure["status"], "insufficient_data")
+            self.assertEqual(failure["reason"], "Use uppercase US ticker symbols.")
+            self.cli(port, *DOWNSIDE, "--holding", "SPY", code=2, reason="--holding requires --holding-period-study")
+            self.assertEqual(provider.calls, [])
+        self.observe(holding=report["holding"], candidate_count=len(report["input_candidates"]),
+                     selected=window["selected"]["symbol"], validation_target_met=window["validation_target_met"],
+                     changed_validation_target_met=changed["validation_target_met"])

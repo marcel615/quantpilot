@@ -15,15 +15,15 @@ from .experiment import (
 from .weight_study import VALIDATION_YEARS, WEIGHTS
 
 
-def evaluate_holding_period(closes, calendar, candidates):
+def evaluate_holding_period(closes, calendar, candidates, *, holding=HOLDING):
     windows = {}
     for year in VALIDATION_YEARS:
         selection = [day for day in calendar if day < date(year, 1, 1)]
         validation = [day for day in calendar if day.year == year]
-        windows[str(year)] = evaluate_window(closes, selection, validation, candidates)
+        windows[str(year)] = evaluate_window(closes, selection, validation, candidates, holding)
     return {
         "mode": "holding_period_study",
-        "holding": HOLDING,
+        "holding": holding,
         "input_candidates": list(candidates),
         "candidate_weights_percent": list(WEIGHTS),
         "cash_daily_return": 0,
@@ -37,7 +37,7 @@ def evaluate_holding_period(closes, calendar, candidates):
     }
 
 
-def evaluate_window(closes, selection, validation, candidates):
+def evaluate_window(closes, selection, validation, candidates, holding_symbol):
     report = {
         "status": "insufficient_data",
         "selection_start": None,
@@ -52,22 +52,23 @@ def evaluate_window(closes, selection, validation, candidates):
     if not selection or not validation:
         return {**report, "reason": "missing_selection_or_validation_sessions"}
 
+    holding_prices = closes[holding_symbol]
     first_days = {
         symbol: next((day for day in selection if day in closes[symbol]), None)
-        for symbol in (HOLDING, *candidates)
+        for symbol in (holding_symbol, *candidates)
     }
-    if first_days[HOLDING] is None:
+    if first_days[holding_symbol] is None:
         return {**report, "reason": "no_holding_selection_prices"}
     start = max(day for day in first_days.values() if day is not None)
     report["selection_start"] = start.isoformat()
     selection = [day for day in selection if day >= start]
-    missing = missing_dates(closes[HOLDING], selection)
+    missing = missing_dates(holding_prices, selection)
     if missing:
         return {**report, "reason": "missing_holding_selection_prices", "missing_selection_dates": missing}
     if len(selection) < 2:
         return {**report, "status": "insufficient_sample", "reason": "too_few_selection_sessions"}
 
-    holding = exact_returns(closes[HOLDING], selection)
+    holding = exact_returns(holding_prices, selection)
     threshold = downside_threshold(holding)
     report["downside_threshold"] = float(threshold)
     report["selection_downside_days"] = len(downside_indices(holding, threshold))
@@ -116,7 +117,7 @@ def evaluate_window(closes, selection, validation, candidates):
             "weight_percent": weight,
             **report["candidates"][symbol]["allocations"][str(weight)],
         }
-    return evaluate_validation(report, closes, [selection[-1], *validation], threshold)
+    return evaluate_validation(report, closes, [selection[-1], *validation], threshold, holding_symbol)
 
 
 def combine_returns(cash, candidate, weight):
@@ -161,14 +162,14 @@ def validation_metrics(returns, performance, downside):
     }
 
 
-def evaluate_validation(report, closes, days, threshold):
+def evaluate_validation(report, closes, days, threshold, holding_symbol):
     selected = report["selected"]
-    symbols = (HOLDING,) if selected is None else (HOLDING, selected["symbol"])
+    symbols = (holding_symbol,) if selected is None else (holding_symbol, selected["symbol"])
     missing = {symbol: gaps for symbol in symbols if (gaps := missing_dates(closes[symbol], days))}
     if missing:
         return {**report, "reason": "missing_validation_prices", "missing_validation_dates": missing}
 
-    holding = exact_returns(closes[HOLDING], days)
+    holding = exact_returns(closes[holding_symbol], days)
     downside = downside_indices(holding, threshold)
     report["validation_downside_days"] = len(downside)
     report["validation_downside_sample_sufficient"] = len(downside) >= MIN_DOWNSIDE_DAYS
