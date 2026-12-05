@@ -136,3 +136,13 @@ python -m downside --holding-period-study --holding SPY --end 2026-11-24
 ```
 
 선정 기간, 검증 구간, 비교 기준은 위 NVDA 실행과 같다. 지정한 종목이 고정 ETF 후보군에 포함되어 있으면 그 종목을 후보에서 제외한다.
+
+## 방어 ETF 자체의 장기 주가 성과
+
+[QP-36의 평가 기준](../specs/analytics-spec.md#방어-etf-자체의-장기-주가-성과)에 따라 최근 3년·5년 누적 주가 수익률과 최대 낙폭을 각 종목에 대해 계산한다. 위 IEX 수집 절차와 같은 자격 증명을 설정하고, 종료일은 장이 끝난 뉴욕 거래일을 지정한다. 조회한 가격은 메모리에서 처리한다.
+
+```text
+python -m downside --standalone-performance --candidates SPY IEF GLD --end 2026-11-24
+```
+
+JSON의 `windows`에서 기간·종목별 지표와 이력 부족 이유를 확인한다. 합성 입력 재현은 `python -m unittest discover -s verification -v`로 실행한다.
