@@ -5,7 +5,6 @@ from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 import json
-import os
 import sys
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -173,7 +172,7 @@ def main(argv=None):
         symbols = (*holding_symbols, *args.candidates)
     try:
         query = Query(tuple(symbols), history_start, args.end)
-        client = Alpaca(os.getenv("APCA_API_KEY_ID"), os.getenv("APCA_API_SECRET_KEY"))
+        client = Alpaca.from_local_settings()
         report = run(client.get, query, datetime.now().astimezone(), holdings,
                      allocation_comparison=args.compare_allocations, weight_study=args.weight_study,
                      expanded_weight_study=args.expanded_weight_study,

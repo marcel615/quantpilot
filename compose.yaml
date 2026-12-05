@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: quantpilot
       POSTGRES_USER: quantpilot
-      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD for the local database}
+      POSTGRES_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD in the project root .env}
     ports:
       - "127.0.0.1:${QUANTPILOT_DB_PORT:-5432}:5432"
     volumes:

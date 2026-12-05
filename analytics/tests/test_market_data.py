@@ -207,7 +207,7 @@ class MarketDataTests(unittest.TestCase):
 
     def test_validate_only_does_not_publish(self):
         with patch("market_data.__main__.Alpaca") as client, patch("market_data.__main__.publish") as save:
-            client.return_value.get.side_effect = self.sample.get
+            client.from_local_settings.return_value.get.side_effect = self.sample.get
             with patch("builtins.print") as printed:
                 code = main(["--symbols", "NVDA", "SPY", "--start", str(DAYS[0]), "--end", str(DAYS[1])])
         self.assertEqual(0, code)

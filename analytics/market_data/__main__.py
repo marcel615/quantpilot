@@ -3,7 +3,6 @@
 import argparse
 from datetime import date
 from decimal import Decimal
-import os
 import sys
 from zoneinfo import ZoneInfoNotFoundError
 
@@ -43,7 +42,7 @@ def main(argv=None):
             ("NVDA", "SPY"), date(2024, 1, 1), date(2024, 12, 31)
         ):
             raise DataError("--check-2024-sample requires NVDA SPY and the full 2024 date range.")
-        client = Alpaca(os.getenv("APCA_API_KEY_ID"), os.getenv("APCA_API_SECRET_KEY"))
+        client = Alpaca.from_local_settings()
         result = collect(client.get, query)
         if args.check_2024_sample:
             check_sample(result)
