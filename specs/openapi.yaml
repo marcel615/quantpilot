@@ -1,11 +1,104 @@
 openapi: 3.0.3
 info:
   title: QuantPilot API
-  version: 0.0.0-draft
-  description: >-
-    초기 작성 양식이다. 프로젝트에서 작성·검토·승인하기 전에는 공식 계약이 아니다.
-    API 경로, 인증 방식, 요청·응답 및 오류를 결정한 뒤 paths와 components에 작성한다.
-    인증·세션 정책은 프로젝트의 인증 정책 명세를 참고한다.
-paths: {}
-# 필요한 경우 servers, tags, components와 security를 추가한다.
-# 각 작업에 경로·메서드, 파라미터, 요청 본문, 응답 상태와 스키마를 기록한다.
+  version: 0.1.0
+  description: 미국 상장 주식과 ETF 탐색에 필요한 종목 메타데이터를 제공한다.
+paths:
+  /api/market/instruments:
+    get:
+      summary: 종목 검색
+      description: 티커·이름을 대소문자 구분 없이 검색한다. 일치 티커가 먼저 나오며 최대 24건을 반환한다.
+      parameters:
+        - in: query
+          name: q
+          schema: {type: string, maxLength: 80}
+        - in: query
+          name: type
+          schema: {type: string, enum: [STOCK, ETF]}
+        - in: query
+          name: classification
+          description: 주식 업종 또는 ETF 분류. 같은 검색 API가 가능한 값을 제공한다.
+          schema: {type: string, maxLength: 120}
+        - in: query
+          name: offset
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: 검색 결과. 일치하지 않으면 빈 배열이다.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [instruments, classifications, total, nextOffset]
+                properties:
+                  instruments:
+                    type: array
+                    items: {$ref: '#/components/schemas/Instrument'}
+                  classifications:
+                    type: array
+                    items: {type: string}
+                  total: {type: integer, minimum: 0}
+                  nextOffset: {type: integer, minimum: 0, nullable: true}
+        '400': {description: 검색 조건 오류}
+        '503': {$ref: '#/components/responses/CatalogUnavailable'}
+  /api/market/instruments/selection:
+    get:
+      summary: 분석 대상 심볼 확인
+      description: 입력 순서를 유지하며 중복과 미지원 종목을 제외한다.
+      parameters:
+        - in: query
+          name: symbols
+          required: true
+          explode: false
+          schema:
+            type: array
+            maxItems: 40
+            items: {type: string}
+      responses:
+        '200':
+          description: 지원하는 분석 대상
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Instrument'}
+        '400': {description: 조회할 심볼 목록 오류}
+        '503': {$ref: '#/components/responses/CatalogUnavailable'}
+  /api/market/instruments/{symbol}:
+    get:
+      summary: 종목 상세
+      parameters:
+        - in: path
+          name: symbol
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 종목 메타데이터 및 TradingView 심볼
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Instrument'}
+        '404': {description: 미지원 종목}
+        '503': {$ref: '#/components/responses/CatalogUnavailable'}
+components:
+  responses:
+    CatalogUnavailable:
+      description: 종목 목록을 공급원에서 불러올 수 없음
+  schemas:
+    Instrument:
+      type: object
+      required: [symbol, name, type, exchange, sector, classification, tradingViewSymbol]
+      properties:
+        symbol: {type: string}
+        name: {type: string}
+        type: {type: string, enum: [STOCK, ETF]}
+        exchange: {type: string}
+        sector:
+          type: string
+          description: 주식 섹터 또는 ETF 분류 그룹. 미분류는 빈 문자열이다.
+        classification:
+          type: string
+          description: 주식 업종 또는 ETF 세부 분류. 미분류는 빈 문자열이다.
+        tradingViewSymbol:
+          type: string
+          description: 공개 시세 위젯에 전달할 거래소와 티커

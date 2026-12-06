@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { parseExampleSymbol, type ExampleSymbol, type SymbolProps } from './exampleSymbols';
+import { MAX_ANALYSIS_SYMBOLS, parseSymbol, type InstrumentSymbol, type SymbolProps } from './market';
 import { Analysis, Compare } from './screens/Analysis';
 import AnalysisDemo from './screens/AnalysisDemo';
 import { Dashboard } from './screens/Dashboard';
@@ -29,14 +29,14 @@ type RoutePath = keyof typeof screens;
 type SelectionPath = '/market' | '/analysis' | '/analysis/compare';
 export type RouteDestination = RoutePath | `${SelectionPath}?${string}` | `/market/detail?symbol=${string}`;
 
-export function selectionPath(path: SelectionPath, symbols: readonly ExampleSymbol[]): RouteDestination {
+export function selectionPath(path: SelectionPath, symbols: readonly InstrumentSymbol[]): RouteDestination {
   if (symbols.length === 0) return path;
   const parameter = path === '/market' ? 'selected' : 'symbol';
   const query = symbols.map((symbol) => `${parameter}=${symbol}`).join('&');
   return `${path}?${query}`;
 }
 
-export function marketDetailPath(symbol: ExampleSymbol, selected: readonly ExampleSymbol[]): RouteDestination {
+export function marketDetailPath(symbol: InstrumentSymbol, selected: readonly InstrumentSymbol[]): RouteDestination {
   const query = selected.map((item) => `&selected=${item}`).join('');
   return `/market/detail?symbol=${symbol}${query}`;
 }
@@ -52,14 +52,14 @@ export function resolveLocation(location: string) {
   const [route, query] = location.split('?', 2);
   const path = route || '/';
   const params = new URLSearchParams(query);
-  const symbol = parseExampleSymbol(params.get('symbol'));
+  const symbol = parseSymbol(params.get('symbol'));
   const isAnalysis = path === '/analysis' || path === '/analysis/compare';
   const isMarket = path === '/market' || path === '/market/detail';
-  const selectedSymbols = new Set<ExampleSymbol>();
+  const selectedSymbols = new Set<InstrumentSymbol>();
   if (isAnalysis || isMarket) {
     for (const value of params.getAll(isAnalysis ? 'symbol' : 'selected')) {
-      const selected = parseExampleSymbol(value);
-      if (selected) selectedSymbols.add(selected);
+      const selected = parseSymbol(value);
+      if (selected && selectedSymbols.size < MAX_ANALYSIS_SYMBOLS) selectedSymbols.add(selected);
     }
   }
   const screen = isRoutePath(path) ? screens[path] : { title: '페이지를 찾을 수 없습니다', Screen: NotFound };

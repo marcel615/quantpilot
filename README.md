@@ -51,3 +51,10 @@ Flyway는 `backend/src/main/resources/db/migration/`의 SQL을 적용합니다. 
 기본 개발 브랜치는 `develop`, 안정 버전 브랜치는 `main`입니다. [Hansam 프로젝트 설정](hansam.yaml)은 [Jira QP 보드](https://marcel615.atlassian.net/jira/software/projects/QP/boards/35)와 연결합니다. 날짜별 개발 기록은 [Confluence 프로젝트 논의](https://marcel615.atlassian.net/wiki/spaces/QP/pages/6488065)에서 확인합니다.
 
 기능의 완료 조건에 필요한 명세·Analytics 변경을 같은 Jira Task와 PR에서 처리합니다. 공식 명세는 승인 후 같은 PR에 반영합니다. Task·Epic별 설계 결정과 계약 변경 협의는 [기획 및 설계](https://marcel615.atlassian.net/wiki/spaces/QP/pages/4161542), 운영 흐름은 [프로젝트 안내](https://marcel615.atlassian.net/wiki/spaces/QP/pages/3866634)에서 확인합니다.
+
+
+### 시장·종목 탐색
+
+Spring Boot와 React를 실행한 뒤 시장·종목 메뉴에서 종목명·티커를 검색할 수 있습니다. 종목 상세 또는 분석 화면에서 분석 대상을 선택할 수 있습니다. 검색은 [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase)의 미국 거래소 주식·ETF 메타데이터를 사용합니다. 서버가 최초 요청 때 동일 커밋의 파일을 함께 읽어 메모리에 보관합니다. 공급원 연결 실패는 화면에 안내하며 잠시 후 다시 시도할 수 있습니다. 분류 미제공 종목은 전체 검색 결과에 표시합니다. 데이터 출처는 [FinanceDatabase MIT 라이선스](https://github.com/JerBouma/FinanceDatabase/blob/ddb8432236b4ca145cefd505e44fb748eefd58b5/LICENSE)와 [고정 스냅샷](https://github.com/JerBouma/FinanceDatabase/tree/ddb8432236b4ca145cefd505e44fb748eefd58b5/database)에서 확인할 수 있습니다.
+
+공개 가격·등락률·거래량·지수는 TradingView 공식 위젯으로 표시합니다. 지수는 나스닥 100, 나스닥 종합, NYSE 종합, VIX를 표시합니다. 데이터는 종목에 따라 지연되며 무료 위젯의 지원 범위를 따릅니다. 기존 Alpaca 설정은 내부 Analytics 실행에 사용합니다.

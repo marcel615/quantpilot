@@ -1,40 +1,58 @@
 import { useState } from 'react';
 import { Action, Card } from '../components/Panel';
-import { exampleSymbols, type ExampleSymbol, type SymbolProps } from '../exampleSymbols';
+import { MARKET_PAGE_SIZE, MAX_ANALYSIS_SYMBOLS, InstrumentDescription, marketSearchUrl, useMarketLookup, type SearchResult, type SymbolProps } from '../market';
 import { selectionPath } from '../routes';
 
 export function Analysis({ selectedSymbols }: SymbolProps) {
+  const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
-  const term = query.trim().toLowerCase();
-  const matches = (Object.keys(exampleSymbols) as ExampleSymbol[]).filter((symbol) =>
-    symbol.toLowerCase().includes(term) || exampleSymbols[symbol].toLowerCase().includes(term),
-  );
+  const [offset, setOffset] = useState(0);
+  const result = useMarketLookup<SearchResult>(query ? marketSearchUrl(query, '', '', offset) : null);
 
   return (
     <Card title="분석 대상 및 조건">
-      <div className="analysis-lookup">
-        <label htmlFor="analysis-symbol-search">예시 종목 검색</label>
-        <input
-          id="analysis-symbol-search"
-          type="search"
-          placeholder="티커 또는 종목명"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      {matches.length === 0 ? (
-        <p role="status">일치하는 예시 종목이 없습니다.</p>
-      ) : (
-        <ul className="analysis-symbols" aria-label="예시 종목 검색 결과">
-          {matches.map((symbol) => (
-            <li key={symbol}>
-              <span><strong>{symbol}</strong> · {exampleSymbols[symbol]}</span>
-              {selectedSymbols.includes(symbol) ? <span>추가됨</span> : (
-                <a href={'#' + selectionPath('/analysis', [...selectedSymbols, symbol])} aria-label={symbol + ' 추가'}>추가</a>
-              )}
-            </li>
-          ))}
-        </ul>
+      <form className="market-search" onSubmit={(event) => {
+        event.preventDefault();
+        setOffset(0);
+        setQuery(input.trim());
+      }}>
+        <label>종목명 또는 티커
+          <input type="search" value={input} maxLength={80} onChange={(event) => setInput(event.target.value)} />
+        </label>
+        <button type="submit" className="action">검색</button>
+      </form>
+      {result.status === 'loading' && <p role="status">종목을 검색하는 중입니다.</p>}
+      {result.status === 'error' && (
+        <div role="alert">
+          <p>종목 검색에 실패했습니다.</p>
+          <button type="button" className="secondary" onClick={result.retry}>다시 시도</button>
+        </div>
+      )}
+      {result.status === 'ready' && (
+        result.data.instruments.length === 0 ? <p role="status">일치하는 종목이 없습니다.</p> :
+        <>
+          <ul className="analysis-symbols" aria-label="종목 검색 결과">
+            {result.data.instruments.map((instrument) => (
+              <li key={instrument.symbol}>
+                <span><InstrumentDescription instrument={instrument} /></span>
+                {selectedSymbols.includes(instrument.symbol) ? <span>추가됨</span> : selectedSymbols.length >= MAX_ANALYSIS_SYMBOLS ? <span>선택 한도 도달</span> : (
+                  <a href={'#' + selectionPath('/analysis', [...selectedSymbols, instrument.symbol])}
+                    aria-label={instrument.symbol + ' 추가'}>추가</a>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            {offset > 0 && (
+              <button type="button" className="secondary" onClick={() => setOffset(Math.max(0, offset - MARKET_PAGE_SIZE))}>
+                이전
+              </button>
+            )}
+            {result.data.nextOffset !== null && (
+              <button type="button" className="secondary" onClick={() => setOffset(result.data.nextOffset ?? 0)}>다음</button>
+            )}
+          </div>
+        </>
       )}
       <dl>
         <div>
