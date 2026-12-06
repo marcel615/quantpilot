@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -62,8 +63,10 @@ class AnalysisConditionsController {
             return List.of();
         }
         var supported = catalog.instruments();
+        // Echo only a few, shortened names so a huge request cannot be reflected back.
         var unsupported = symbols.stream().filter(Objects::nonNull).distinct()
-            .filter(symbol -> !supported.containsKey(symbol)).toList();
+            .filter(symbol -> !supported.containsKey(symbol)).limit(5)
+            .map(symbol -> symbol.length() > 20 ? symbol.substring(0, 20) + "…" : symbol).toList();
         if (unsupported.isEmpty()) {
             return List.of();
         }
@@ -106,6 +109,7 @@ class AnalysisConditionsController {
 
     record ConditionsRequest(List<String> symbols, Period period, String riskTarget, Weights weights) {}
     record Period(String startDate, String endDate) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record Weights(String mode, BigDecimal minimumWeightPercent, List<Allocation> allocations) {}
     record Allocation(String symbol, BigDecimal weightPercent) {}
 

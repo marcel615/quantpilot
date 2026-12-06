@@ -1,6 +1,12 @@
 server:
   address: 127.0.0.1
 
+spring:
+  jackson:
+    mapper:
+      # Reject "50" for a number so the API matches its OpenAPI types.
+      allow-coercion-of-scalars: false
+
 quantpilot:
   analysis-demo-url: http://127.0.0.1:8001
 

@@ -2,7 +2,10 @@ package com.github.marcel615.quantpilot;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -123,7 +126,8 @@ class AnalysisConditionsControllerTest {
             .andExpect(jsonPath("$.riskTarget").value("MAX_DRAWDOWN"))
             .andExpect(jsonPath("$.weights.mode").value("MANUAL"))
             .andExpect(jsonPath("$.weights.allocations[1].symbol").value("SPY"))
-            .andExpect(jsonPath("$.weights.allocations[1].weightPercent").value(39.5));
+            .andExpect(jsonPath("$.weights.allocations[1].weightPercent").value(39.5))
+            .andExpect(content().string(not(containsString("minimumWeightPercent"))));
 
         var forwarded = new ObjectMapper().readTree(received.get());
         assertEquals("NVDA", forwarded.at("/symbols/0").asText());
@@ -174,6 +178,25 @@ class AnalysisConditionsControllerTest {
     }
 
     @Test
+    void rejectsUnsupportedSymbolsEvenWhenAnalyticsAcceptsThem() throws Exception {
+        submit(VALID.replace("[\"NVDA\",\"SPY\"]", "[\"NVDA\",\"" + "X".repeat(40) + "\"]"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.length()").value(1))
+            .andExpect(jsonPath("$.errors[0].message").value("지원하지 않는 종목입니다: " + "X".repeat(20) + "…"));
+    }
+
+    @Test
+    void rejectsStringsWhereNumbersAreRequired() throws Exception {
+        submit(VALID.replace("\"weightPercent\":60.5", "\"weightPercent\":\"60.5\""))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("body"));
+        submit(VALID.replace("\"mode\":\"MANUAL\"", "\"mode\":\"AUTO\",\"minimumWeightPercent\":\"10\""))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("body"));
+        assertEquals(null, received.get());
+    }
+
+    @Test
     void rejectsUnreadableBodies() throws Exception {
         submit("{not json").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("body"));
@@ -193,6 +216,9 @@ class AnalysisConditionsControllerTest {
         submit(VALID).andExpect(status().isBadGateway());
 
         reply.set(new Reply(422, "{}"));
+        submit(VALID).andExpect(status().isBadGateway());
+
+        reply.set(new Reply(400, "{\"errors\":[{\"field\":\"body\",\"message\":\"size\"}]}"));
         submit(VALID).andExpect(status().isBadGateway());
     }
 }

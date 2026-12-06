@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from http.server import ThreadingHTTPServer
+import socket
 from threading import Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -139,6 +140,19 @@ class ResolveConditionsTests(unittest.TestCase):
         self.assertIn("weights.minimumWeightPercent", failures(payload(
             weights={"mode": "MANUAL", "minimumWeightPercent": 5, "allocations": []})))
 
+    def test_rejects_numbers_beyond_the_decimal_precision_without_crashing(self):
+        for huge in (Decimal("1E+30"), 10**30, Decimal("1E+999"), Decimal("-1E+30"), Decimal("1E-999")):
+            with self.subTest(huge=huge):
+                found = failures(payload(weights={"mode": "AUTO", "minimumWeightPercent": huge}))
+                self.assertIn("weights.minimumWeightPercent", found)
+                found = failures(payload(symbols=["NVDA"], weights={"mode": "MANUAL", "allocations": [
+                    {"symbol": "NVDA", "weightPercent": huge}]}))
+                self.assertIn("weights.allocations[0].weightPercent", found)
+
+    def test_negative_zero_minimum_is_normalized(self):
+        result = resolve_conditions(payload(weights={"mode": "AUTO", "minimumWeightPercent": Decimal("-0.0")}), TODAY)
+        self.assertEqual(str(result["weights"]["minimumWeightPercent"]), "0")
+
     def test_reports_every_problem_at_once(self):
         found = failures(payload(
             symbols=[], period={"startDate": "bad", "endDate": "2026-12-06"}, riskTarget="X",
@@ -194,6 +208,26 @@ class ConditionsServerTests(unittest.TestCase):
         self.assertEqual(self.post(b"")[0], 400)
         self.assertEqual(self.post(b"x" * (64 * 1024 + 1))[0], 400)
         self.assertEqual(self.post({}, path="/elsewhere")[0], 404)
+
+    def test_rejects_deeply_nested_json_and_bodies_without_a_length(self):
+        status, body = self.post(b"[" * 30000)
+        self.assertEqual(status, 400)
+        self.assertEqual(body["errors"][0]["field"], "body")
+
+        with socket.create_connection(self.server.server_address, timeout=5) as connection:
+            connection.sendall(
+                b"POST /portfolio-conditions HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\\n\r\n"
+                b"2\r\n{}\r\n0\r\n\r\n"
+            )
+            self.assertTrue(connection.recv(4096).startswith(b"HTTP/1.0 400"))
+
+    def test_huge_numbers_get_field_errors_over_http(self):
+        status, body = self.post(payload(weights={"mode": "AUTO", "minimumWeightPercent": 1e30}))
+        self.assertEqual((status, body["errors"][0]["field"]), (422, "weights.minimumWeightPercent"))
+        raw = json.dumps(payload(weights={"mode": "AUTO", "minimumWeightPercent": 0})).replace(
+            '"minimumWeightPercent": 0', '"minimumWeightPercent": 1e999').encode("utf-8")
+        status, body = self.post(raw)
+        self.assertEqual((status, body["errors"][0]["field"]), (422, "weights.minimumWeightPercent"))
 
     def test_example_endpoint_still_responds(self):
         with urlopen(self.url + "/analysis-demo", timeout=5) as response:

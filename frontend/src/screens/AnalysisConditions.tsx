@@ -43,10 +43,11 @@ function equalWeights(count: number) {
   return Array.from({ length: count }, (_, index) => ((base + (index < extra ? 1 : 0)) / 100).toFixed(2));
 }
 
+const DECIMAL_TEXT = /^-?\d{1,9}(\.\d{1,9})?$/;
+
 function toNumber(text: string | undefined) {
   const value = (text ?? '').trim();
-  const parsed = value === '' ? Number.NaN : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  return DECIMAL_TEXT.test(value) ? Number(value) : null;
 }
 
 export function AnalysisConditions({ selectedSymbols }: { selectedSymbols: readonly InstrumentSymbol[] }) {
@@ -115,6 +116,12 @@ export function AnalysisConditions({ selectedSymbols }: { selectedSymbols: reado
   const fillEqual = () => setManual(Object.fromEntries(
     selectedSymbols.map((symbol, index) => [symbol, equalWeights(selectedSymbols.length)[index]])));
   const invalid = (prefix: string) => errorsAt(prefix).length > 0 || undefined;
+  const hasError = (...fields: string[]) => errors.some((error) => fields.includes(error.field)) || undefined;
+  // Errors for a field that no control above shows still reach the user.
+  const shownPrefixes = ['symbols', 'period', 'riskTarget', 'weights.mode', 'body',
+    mode === 'AUTO' ? 'weights.minimumWeightPercent' : 'weights.allocations'];
+  const otherErrors = errors.filter((error) => !shownPrefixes.some((prefix) => error.field === prefix
+    || error.field.startsWith(prefix + '.') || error.field.startsWith(prefix + '[')));
 
   return (
     <form className="conditions" noValidate onSubmit={(event) => {
@@ -126,11 +133,11 @@ export function AnalysisConditions({ selectedSymbols }: { selectedSymbols: reado
       <fieldset>
         <legend>분석 기간 (UTC 기준, 최소 90일)</legend>
         <label>시작일
-          <input type="date" value={period.startDate} aria-invalid={invalid('period.startDate') ?? invalid('period')}
+          <input type="date" value={period.startDate} aria-invalid={hasError('period.startDate', 'period')}
             onChange={(event) => setPeriod({ ...period, startDate: event.target.value })} />
         </label>
         <label>종료일
-          <input type="date" value={period.endDate} aria-invalid={invalid('period.endDate')}
+          <input type="date" value={period.endDate} aria-invalid={hasError('period.endDate', 'period')}
             onChange={(event) => setPeriod({ ...period, endDate: event.target.value })} />
         </label>
         {messages('period')}
@@ -183,6 +190,7 @@ export function AnalysisConditions({ selectedSymbols }: { selectedSymbols: reado
         )}
       </fieldset>
       {messages('body')}
+      {otherErrors.map((error) => <p role="alert" className="field-error" key={error.field + error.message}>{error.message}</p>)}
       <div className="actions">
         <button type="submit" disabled={submitting}>{submitting ? '확인 중…' : '분석 조건 확인'}</button>
       </div>

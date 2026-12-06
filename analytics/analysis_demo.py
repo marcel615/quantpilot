@@ -14,6 +14,8 @@ MAX_BODY_BYTES = 64 * 1024
 
 
 class AnalysisDemoHandler(BaseHTTPRequestHandler):
+    timeout = 10  # seconds a client may stall while sending a request
+
     def do_GET(self):
         if self.path != "/analysis-demo":
             self.send_error(HTTPStatus.NOT_FOUND)
@@ -45,7 +47,7 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
             return
         try:
             payload = json.loads(self.rfile.read(length), parse_float=Decimal)
-        except ValueError:
+        except (ValueError, RecursionError, OSError):
             self.send_json(HTTPStatus.BAD_REQUEST, request_error("요청 본문이 올바른 JSON이 아닙니다."))
             return
         try:

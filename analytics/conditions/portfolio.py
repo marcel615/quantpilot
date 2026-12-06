@@ -154,13 +154,14 @@ def _percent(value, field, errors, allow_zero=False):
     parsed = _decimal(value)
     if parsed is None:
         errors.append(ConditionError(field, "비중은 숫자로 입력하세요."))
-    elif parsed != parsed.quantize(_CENT):
-        errors.append(ConditionError(field, "비중은 소수 둘째 자리까지 입력할 수 있습니다."))
+    # Check the range first: quantize() raises on values beyond the decimal context's precision.
     elif parsed < 0 or parsed > _HUNDRED or (parsed == 0 and not allow_zero):
         errors.append(ConditionError(
             field, "비중은 0 이상 100 이하여야 합니다." if allow_zero else "비중은 0보다 크고 100 이하여야 합니다."))
+    elif parsed != parsed.quantize(_CENT):
+        errors.append(ConditionError(field, "비중은 소수 둘째 자리까지 입력할 수 있습니다."))
     else:
-        return parsed
+        return Decimal(0) if parsed == 0 else parsed  # normalizes -0
     return None
 
 

@@ -14,7 +14,7 @@
 
 ### 검증
 
-- Analytics 68개(신규 16), Spring Boot 13개(신규 6), TypeScript 빌드 통과.
+- Analytics 72개(신규 20), Spring Boot 15개(신규 8), TypeScript 빌드 통과.
 - 격리 Compose(`-p qp29verify`)에서 확정, 필드 오류, Analytics 중단 안내를 브라우저와 API로 확인했다.
 
 ### 재개 정보
