@@ -216,7 +216,7 @@ class ConditionsServerTests(unittest.TestCase):
 
         with socket.create_connection(self.server.server_address, timeout=5) as connection:
             connection.sendall(
-                b"POST /portfolio-conditions HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\\n\r\n"
+                b"POST /portfolio-conditions HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
                 b"2\r\n{}\r\n0\r\n\r\n"
             )
             self.assertTrue(connection.recv(4096).startswith(b"HTTP/1.0 400"))

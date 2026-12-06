@@ -66,11 +66,17 @@ class AnalysisConditionsController {
         // Echo only a few, shortened names so a huge request cannot be reflected back.
         var unsupported = symbols.stream().filter(Objects::nonNull).distinct()
             .filter(symbol -> !supported.containsKey(symbol)).limit(5)
-            .map(symbol -> symbol.length() > 20 ? symbol.substring(0, 20) + "…" : symbol).toList();
+            .map(AnalysisConditionsController::shorten).toList();
         if (unsupported.isEmpty()) {
             return List.of();
         }
         return List.of(new FieldError("symbols", "지원하지 않는 종목입니다: " + String.join(", ", unsupported)));
+    }
+
+    private static String shorten(String symbol) {
+        // Cut on code points so a surrogate pair is never split.
+        return symbol.codePointCount(0, symbol.length()) <= 20 ? symbol
+            : symbol.substring(0, symbol.offsetByCodePoints(0, 20)) + "…";
     }
 
     private Outcome askAnalytics(ConditionsRequest request) {
