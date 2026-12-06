@@ -1,11 +1,6 @@
 package com.github.marcel615.quantpilot;
 
-import java.net.http.HttpClient;
-import java.time.Duration;
-
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.RestClient;
@@ -16,11 +11,8 @@ import org.springframework.web.server.ResponseStatusException;
 class AnalysisDemoController {
     private final RestClient analytics;
 
-    AnalysisDemoController(RestClient.Builder builder, @Value("${quantpilot.analysis-demo-url}") String analyticsUrl) {
-        var httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(Duration.ofSeconds(3));
-        analytics = builder.baseUrl(analyticsUrl).requestFactory(requestFactory).build();
+    AnalysisDemoController(AnalyticsClient client) {
+        analytics = client.rest();
     }
 
     @GetMapping("/api/dev/analysis-demo")

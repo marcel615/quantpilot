@@ -7,6 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCIES = {
+    "conditions": {"conditions"},
     "market_data": {"market_data"},
     "forecast": {"forecast", "market_data"},
     "downside": {"downside", "market_data"},
@@ -60,6 +61,8 @@ class ArchitectureTests(unittest.TestCase):
     def test_detects_reverse_sibling_and_cli_imports(self):
         cases = (
             ("market_data/pipeline.py", "import forecast.experiment as model"),
+            ("conditions/portfolio.py", "from market_data import pipeline"),
+            ("downside/experiment.py", "from conditions import portfolio"),
             ("forecast/experiment.py", "from downside import experiment"),
             ("downside/holding_period.py", "from . import __main__"),
             ("forecast/experiment.py", "from market_data.__main__ import check_sample"),

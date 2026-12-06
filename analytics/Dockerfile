@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 COPY analysis_demo.py ./
+COPY conditions/ conditions/
 COPY downside/ downside/
 COPY market_data/ market_data/
 CMD ["python", "-m", "analysis_demo", "--host", "0.0.0.0"]

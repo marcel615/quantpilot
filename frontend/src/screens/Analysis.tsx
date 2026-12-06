@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Action, Card } from '../components/Panel';
 import { MARKET_PAGE_SIZE, MAX_ANALYSIS_SYMBOLS, InstrumentDescription, marketSearchUrl, useMarketLookup, type SearchResult, type SymbolProps } from '../market';
 import { selectionPath } from '../routes';
+import { AnalysisConditions } from './AnalysisConditions';
 
 export function Analysis({ selectedSymbols }: SymbolProps) {
   const [input, setInput] = useState('');
@@ -71,9 +72,8 @@ export function Analysis({ selectedSymbols }: SymbolProps) {
             </ul>
           )}</dd>
         </div>
-        <div><dt>분석 기간</dt><dd>설정 기능 연결 전</dd></div>
-        <div><dt>위험 목표 및 비중</dt><dd>설정 기능 연결 전</dd></div>
       </dl>
+      <AnalysisConditions selectedSymbols={selectedSymbols} />
       <div className="actions">
         <Action to={selectionPath('/analysis/compare', selectedSymbols)}>투자 성향별 비교 화면 보기</Action>
         <a href={'#' + selectionPath('/market', selectedSymbols)}>종목 목록</a>

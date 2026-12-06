@@ -293,3 +293,56 @@ dd {
 .instrument-category {
   display: block;
 }
+
+.conditions {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.conditions h3,
+.conditions h4 { margin: 0; }
+
+.conditions fieldset {
+  display: grid;
+  gap: .6rem;
+  margin: 0;
+  padding: .85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+}
+
+.conditions fieldset > label:has(input[type="date"]),
+.conditions fieldset > label:has(input[type="text"]),
+.weight-inputs label {
+  display: grid;
+  gap: .3rem;
+  max-width: 16rem;
+}
+
+.conditions input[type="date"],
+.conditions input[type="text"] {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #94a3b8;
+  border-radius: .35rem;
+  padding: .5rem;
+}
+
+.conditions [aria-invalid="true"] { border-color: #a02b28; }
+
+.weight-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+}
+
+.field-error { margin: 0; }
+
+.confirmation {
+  padding: .75rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: .4rem;
+}
