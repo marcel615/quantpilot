@@ -1,5 +1,6 @@
 """Serve a deterministic price-metrics example for local integration checks."""
 
+from argparse import ArgumentParser
 from datetime import date
 from decimal import Decimal
 from http import HTTPStatus
@@ -34,5 +35,8 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1", 8001), AnalysisDemoHandler) as server:
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
+    args = parser.parse_args()
+    with ThreadingHTTPServer((args.host, 8001), AnalysisDemoHandler) as server:
         server.serve_forever()

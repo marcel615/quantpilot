@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!analysis_demo.py
+!downside/
+!downside/*.py
+!market_data/
+!market_data/*.py
