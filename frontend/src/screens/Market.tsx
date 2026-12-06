@@ -1,39 +1,128 @@
+import { useState } from 'react';
 import { Action, Card } from '../components/Panel';
-import { exampleSymbols, type ExampleSymbol, type SymbolProps } from '../exampleSymbols';
+import { TradingView } from '../components/TradingView';
+import {
+  MARKET_PAGE_SIZE, MAX_ANALYSIS_SYMBOLS, InstrumentDescription, instrumentUrl, marketSearchUrl, useMarketLookup,
+  type Instrument, type SearchResult, type SymbolProps,
+} from '../market';
 import { marketDetailPath, selectionPath } from '../routes';
 
 export function Market({ selectedSymbols }: SymbolProps) {
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [classification, setClassification] = useState('');
+  const [offset, setOffset] = useState(0);
+  const result = useMarketLookup<SearchResult>(marketSearchUrl(query, type, classification, offset));
+  // Keep the filter options visible while a new page or query is loading.
+  const options = useMarketLookup<SearchResult>(marketSearchUrl('', type));
+
   return (
-    <Card title="예시 종목">
-      <p>미국 주식과 ETF의 상세 화면을 탐색할 수 있습니다.</p>
-      <ul className="symbol-list">
-        {(Object.keys(exampleSymbols) as ExampleSymbol[]).map((symbol) => (
-          <li key={symbol}>
-            <a href={'#' + marketDetailPath(symbol, selectedSymbols)}>
-              <strong>{symbol}</strong> <span>{exampleSymbols[symbol]}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <>
+      <Card title="미국 시장 지수">
+        <TradingView title="나스닥·NYSE·VIX 지수 차트" />
+      </Card>
+      <Card title="종목 탐색">
+        <form className="market-search" onSubmit={(event) => {
+          event.preventDefault();
+          setOffset(0);
+          setQuery(input.trim());
+        }}>
+          <label>종목명 또는 티커
+            <input type="search" value={input} maxLength={80} onChange={(event) => setInput(event.target.value)} />
+          </label>
+          <label>종목 유형
+            <select value={type} onChange={(event) => {
+              setType(event.target.value);
+              setClassification('');
+              setOffset(0);
+            }}>
+              <option value="">전체</option><option value="STOCK">주식</option><option value="ETF">ETF</option>
+            </select>
+          </label>
+          <label>업종·ETF 분류
+            <select value={classification} onChange={(event) => {
+              setClassification(event.target.value);
+              setOffset(0);
+            }}>
+              <option value="">전체</option>
+              {options.status === 'ready' && options.data.classifications.map((value) => (
+                <option value={value} key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="action">검색</button>
+        </form>
+        {result.status === 'loading' && <p role="status">종목을 불러오는 중입니다.</p>}
+        {result.status === 'error' && (
+          <div role="alert">
+            <p>종목 목록을 불러오지 못했습니다.</p>
+            <button type="button" className="secondary" onClick={() => { options.retry(); result.retry(); }}>다시 시도</button>
+          </div>
+        )}
+        {result.status === 'ready' && (
+          result.data.instruments.length === 0 ? <p role="status">일치하는 종목이 없습니다.</p> :
+          <>
+            <p role="status">검색 결과 {result.data.total.toLocaleString('ko-KR')}건</p>
+            <ul className="symbol-list">
+              {result.data.instruments.map((instrument) => (
+                <li key={instrument.symbol}>
+                  <a href={'#' + marketDetailPath(instrument.symbol, selectedSymbols)}>
+                    <InstrumentDescription instrument={instrument} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <div className="actions">
+              {offset > 0 && <button type="button" className="secondary" onClick={() => setOffset(Math.max(0, offset - MARKET_PAGE_SIZE))}>이전</button>}
+              {result.data.nextOffset !== null && (
+                <button type="button" className="secondary" onClick={() => setOffset(result.data.nextOffset ?? 0)}>다음</button>
+              )}
+            </div>
+          </>
+        )}
+      </Card>
+    </>
   );
 }
 
 export function MarketDetail({ symbol, selectedSymbols }: SymbolProps) {
   const marketPath = selectionPath('/market', selectedSymbols);
-  if (!symbol) {
+  const result = useMarketLookup<Instrument>(symbol ? instrumentUrl(symbol) : null);
+  if (result.status === 'idle' || result.status === 'missing') {
     return <Card title="종목 정보를 찾을 수 없습니다"><Action to={marketPath}>종목 목록으로 돌아가기</Action></Card>;
   }
+  if (result.status === 'loading') {
+    return <Card title="종목 정보"><p role="status">종목 정보를 불러오는 중입니다.</p></Card>;
+  }
+  if (result.status !== 'ready') {
+    return <Card title="종목 정보">
+      <p role="alert">종목 정보를 불러오지 못했습니다.</p>
+      <button type="button" className="secondary" onClick={result.retry}>다시 시도</button>
+      <Action to={marketPath}>종목 목록</Action>
+    </Card>;
+  }
 
-  const isSelected = selectedSymbols.includes(symbol);
-  const nextSelection = isSelected ? selectedSymbols : [...selectedSymbols, symbol];
+  const instrument = result.data;
+  const isSelected = selectedSymbols.includes(instrument.symbol);
+  const nextSelection = isSelected ? selectedSymbols : [...selectedSymbols, instrument.symbol];
   return (
-    <Card title={exampleSymbols[symbol]}>
-      <p>예시 종목입니다. 시세와 차트는 연결 전입니다.</p>
-      <Action to={selectionPath('/analysis', nextSelection)}>
-        {isSelected ? '분석 대상 보기' : '분석 대상에 추가'}
-      </Action>
-      <a className="secondary" href={'#' + marketPath}>종목 목록</a>
+    <Card title={instrument.name}>
+      <p><InstrumentDescription instrument={instrument} /></p>
+      <div className="actions">
+        {(isSelected || selectedSymbols.length < MAX_ANALYSIS_SYMBOLS) ? (
+          <Action to={selectionPath('/analysis', nextSelection)}>
+            {isSelected ? '분석 대상 보기' : '분석 대상에 추가'}
+          </Action>
+        ) : <span>분석 대상은 40종목까지 선택할 수 있습니다.</span>}
+        {isSelected && (
+          <a className="secondary" href={'#' + marketDetailPath(instrument.symbol,
+            selectedSymbols.filter((selected) => selected !== instrument.symbol))}>분석 대상에서 제거</a>
+        )}
+        <a className="secondary" href={'#' + marketPath}>종목 목록</a>
+      </div>
+      <TradingView key={instrument.tradingViewSymbol} symbol={instrument.tradingViewSymbol}
+        title={instrument.symbol + ' 시세·등락률·거래량 차트'} />
     </Card>
   );
 }

@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import type { ExampleSymbol } from '../exampleSymbols';
+import type { InstrumentSymbol } from '../market';
 import { menus, selectionPath } from '../routes';
 
 type LayoutProps = {
@@ -7,7 +7,7 @@ type LayoutProps = {
   title: string;
   heading: RefObject<HTMLHeadingElement | null>;
   children: ReactNode;
-  selectedSymbols: readonly ExampleSymbol[];
+  selectedSymbols: readonly InstrumentSymbol[];
 };
 
 export function Layout({ path, title, heading, children, selectedSymbols }: LayoutProps) {
