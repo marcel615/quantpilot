@@ -17,6 +17,9 @@ spring:
   config:
     activate:
       on-profile: postgres
+  flyway:
+    # Keep using the history created before the quantpilot schema exists in the search path.
+    default-schema: public
   jpa:
     open-in-view: false
     hibernate:

@@ -14,6 +14,26 @@ Python 3.12에서 `analytics/`로 이동해 `python -m pip install -r requiremen
 
 ## 서비스 초기 환경 실행
 
+### Docker Compose로 전체 실행
+
+Docker Compose와 실행 중인 Docker 엔진이 필요합니다. 저장소 루트에 `.env`가 없으면 [예시 파일](.env.example)을 복사하고, 아래 PostgreSQL 개발 환경의 암호 설정을 따릅니다.
+
+```sh
+docker compose up -d --build --wait
+```
+
+브라우저에서 `http://127.0.0.1:5173`을 열고 **포트폴리오 분석 → 합성 분석 예제**에서 **예제 분석 실행**을 선택합니다. React가 같은 주소의 API를 호출하면 Spring Boot가 Python Analytics로 요청을 전달합니다. PostgreSQL 연결과 Flyway 적용을 마친 Spring Boot가 분석 요청에 응답하면 React 서비스가 기동합니다.
+
+Vite 등 다른 프로세스가 5173 포트를 사용 중이면 루트 `.env`에 `QUANTPILOT_WEB_PORT`를 지정하고 해당 포트로 접속합니다. PostgreSQL에는 기존 `QUANTPILOT_DB_PORT` 설정이 적용됩니다. 상태는 `docker compose ps`, 서비스별 로그는 `docker compose logs backend`처럼 확인합니다.
+
+```sh
+docker compose down
+```
+
+이 명령은 컨테이너와 네트워크를 종료하고 PostgreSQL 볼륨을 보존합니다. 같은 저장소 디렉터리에서 재실행하면 기존 DB를 사용합니다.
+
+### 호스트에서 구성 요소별 실행
+
 Python 3.12, JDK 17, Node.js 22.12 이상이 필요합니다. 첫 백엔드 실행 시 Gradle Wrapper가 Gradle 배포본과 빌드 의존성을 내려받습니다. 저장소 루트에서 각 구성 요소를 별도 터미널에서 실행합니다.
 
 | 구성 요소 | 설치 및 실행 | 주소 |

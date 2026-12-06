@@ -27,7 +27,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class PostgresPersistenceTest {
     @Container
     @ServiceConnection
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17");
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")
+            .withUsername("quantpilot");
 
     @Autowired
     private Flyway flyway;
@@ -48,6 +49,10 @@ class PostgresPersistenceTest {
 
         UUID id = UUID.randomUUID();
         transactions.executeWithoutResult(status -> entityManager.persist(new PersistenceProbe(id, "stored")));
+
+        // An existing quantpilot schema matches the database user on subsequent startups.
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+
         String saved = transactions.execute(status -> entityManager.find(PersistenceProbe.class, id).value());
 
         assertThat(saved).isEqualTo("stored");
