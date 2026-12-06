@@ -5,3 +5,5 @@
 !downside/*.py
 !market_data/
 !market_data/*.py
+!conditions/
+!conditions/*.py
