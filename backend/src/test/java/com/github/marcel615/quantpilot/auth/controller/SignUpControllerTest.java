@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -219,6 +220,31 @@ class SignUpControllerTest {
         }
 
         @Test
+        @DisplayName("같은 번호에 틀린 번호를 동시에 보내도 실패 횟수는 5회에서 멈춘다")
+        void serializesConcurrentWrongAttempts() throws Exception {
+            requestCode("race@example.com").andExpect(status().isOk());
+            String code = codeOf(lastMail());
+            String wrong = code.equals("000000") ? "111111" : "000000";
+            ExecutorService executor = Executors.newFixedThreadPool(8);
+            try {
+                List<Callable<Integer>> attempts = java.util.stream.IntStream.range(0, 20)
+                    .<Callable<Integer>>mapToObj(index -> () -> confirm("race@example.com", wrong)
+                        .andReturn().getResponse().getStatus())
+                    .toList();
+                List<Integer> statuses = executor.invokeAll(attempts).stream().map(SignUpControllerTest::await).toList();
+
+                assertThat(statuses).filteredOn(status -> status == 400).hasSize(4);
+                assertThat(statuses).filteredOn(status -> status == 429).hasSize(16);
+                assertThat(jdbc.queryForObject(
+                    "select failed_attempts from quantpilot.signup_verifications where email = 'race@example.com'",
+                    Integer.class)).isEqualTo(5);
+                confirm("race@example.com", code).andExpect(status().isTooManyRequests());
+            } finally {
+                executor.shutdownNow();
+            }
+        }
+
+        @Test
         @DisplayName("번호를 폐기한 뒤에도 새 번호를 받으면 인증할 수 있다")
         void acceptsNewCodeAfterInvalidation() throws Exception {
             requestCode("again@example.com").andExpect(status().isOk());
@@ -282,6 +308,25 @@ class SignUpControllerTest {
                     .andExpect(jsonPath("$.code").value("AUTH_CODE_INVALID"));
             }
             confirm("resend@example.com", second).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("같은 이메일로 동시에 요청하면 한 건만 발급한다")
+        void issuesOnlyOneCodeUnderConcurrentRequests() throws Exception {
+            ExecutorService executor = Executors.newFixedThreadPool(4);
+            try {
+                List<Callable<Integer>> attempts = java.util.stream.IntStream.range(0, 4)
+                    .<Callable<Integer>>mapToObj(index -> () -> requestCode("burst@example.com")
+                        .andReturn().getResponse().getStatus())
+                    .toList();
+                List<Integer> statuses = executor.invokeAll(attempts).stream().map(SignUpControllerTest::await).toList();
+
+                assertThat(statuses).containsOnlyOnce(200);
+                assertThat(statuses).filteredOn(status -> status != 200).allMatch(status -> status == 429);
+                assertThat(count("signup_verifications")).isEqualTo(1);
+            } finally {
+                executor.shutdownNow();
+            }
         }
 
         @Test
@@ -372,6 +417,16 @@ class SignUpControllerTest {
     @Nested
     @DisplayName("입력 검증")
     class Validation {
+        @ParameterizedTest(name = "이메일 ''{0}''")
+        @ValueSource(strings = {"x<a@b.co>", "<a@b.co>", "a,b@c.com", "a b@c.com", "a@b", "ü@b.co", "a@b.co;c@d.co"})
+        @DisplayName("메일 주소 문법이나 ASCII 밖의 문자를 담은 이메일은 메일을 보내기 전에 거절한다")
+        void rejectsEmailsThatAMailParserWouldReadDifferently(String email) throws Exception {
+            requestCode(email)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder("email")));
+            Mockito.verifyNoInteractions(mailSender);
+        }
+
         @ParameterizedTest(name = "비밀번호 ''{0}''")
         @CsvSource({"short1", "onlyletters", "12345678", "has space only letters"})
         @DisplayName("규칙에 맞지 않는 비밀번호는 password 필드 오류로 거절한다")

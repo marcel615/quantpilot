@@ -15,6 +15,10 @@ it('accepts a trimmed email and rejects a blank or malformed one', () => {
   expect(validateEmail('   ')).toBe('이메일을 입력해 주세요.');
   expect(validateEmail('user@example')).toBe('이메일 형식을 확인해 주세요.');
   expect(validateEmail('a b@example.com')).toBe('이메일 형식을 확인해 주세요.');
+  for (const unsafe of ['x<a@b.co>', '<a@b.co>', 'a,b@c.com', 'ü@b.co', 'a@b.co;c@d.co']) {
+    expect(validateEmail(unsafe)).toBe('이메일 형식을 확인해 주세요.');
+  }
+  expect(validateEmail('first.last+tag@sub-domain.example.co.kr')).toBeUndefined();
   expect(validateEmail('a'.repeat(250) + '@x.io')).toBe('이메일 형식을 확인해 주세요.');
 });
 

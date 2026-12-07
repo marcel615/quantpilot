@@ -175,6 +175,27 @@ it('asks for a new verification when the proof is rejected and keeps the typed p
   expect(screen.getByLabelText('인증번호')).toBeTruthy();
 });
 
+it('returns to the email step when a resend finds the address already registered', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ ...issued, resendAvailableInSeconds: 0 }))
+      .mockResolvedValueOnce(
+        apiError(409, 'AUTH_EMAIL_ALREADY_REGISTERED', '이미 가입한 이메일입니다.'),
+      ),
+  );
+  const user = userEvent.setup();
+  render(<SignUp />);
+
+  await user.type(screen.getByLabelText('이메일'), 'user@example.com');
+  await user.click(screen.getByRole('button', { name: '인증번호 받기' }));
+  await user.click(await screen.findByRole('button', { name: '인증번호 다시 받기' }));
+
+  expect((await screen.findByRole('alert')).textContent).toBe('이미 가입한 이메일입니다.');
+  expect(screen.getByLabelText('이메일')).toBeTruthy();
+});
+
 it('shows a general message when the server is unreachable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')));
   const user = userEvent.setup();

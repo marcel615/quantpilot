@@ -1,6 +1,7 @@
 // Client-side input rules of the signup form. The server applies the same rules again and stays authoritative.
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// ASCII only and without mail address syntax (<>,;:"()[]\), the same rule as the server.
+const EMAIL_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 const NICKNAME_PATTERN = /^\S.{0,18}\S$/u;
 const PASSWORD_LETTER = /[A-Za-z]/;
 const PASSWORD_DIGIT = /[0-9]/;

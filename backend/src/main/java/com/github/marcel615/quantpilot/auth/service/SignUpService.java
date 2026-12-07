@@ -93,9 +93,17 @@ public class SignUpService {
             User user = transactions.execute(status -> register(email, request));
             return SignUpResponse.from(user);
         } catch (DataIntegrityViolationException exception) {
-            // The unique email constraint is the last guard against a concurrent registration.
-            throw new BusinessException(ErrorCode.EMAIL_ALREADY_REGISTERED, exception);
+            // The unique email constraint is the last guard against a concurrent registration; any other violation is a bug.
+            if (isDuplicateEmail(exception)) {
+                throw new BusinessException(ErrorCode.EMAIL_ALREADY_REGISTERED, exception);
+            }
+            throw exception;
         }
+    }
+
+    private static boolean isDuplicateEmail(DataIntegrityViolationException exception) {
+        String detail = exception.getMostSpecificCause().getMessage();
+        return detail != null && detail.contains("uq_users_email");
     }
 
     private UUID issue(String email, String code) {

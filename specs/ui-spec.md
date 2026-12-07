@@ -45,4 +45,4 @@
 
 - [QP-32](https://marcel615.atlassian.net/browse/QP-32)의 회원가입(`#/signup`)은 이메일 입력, 인증번호 확인, 닉네임·비밀번호 입력, 완료의 네 단계로 한 화면에서 진행한다. 이메일은 앞뒤 공백을 제거해 `POST /api/auth/signup/verification-codes`로 요청하고, 인증번호 6자리(숫자만 입력)는 `POST /api/auth/signup/verification-codes/confirm`으로 확인한다. 인증하면 받은 가입 토큰과 닉네임(2~20자)·비밀번호(8~64자, 영문자와 숫자 포함)·비밀번호 확인을 `POST /api/auth/signup`으로 보낸다.
 - 입력 규칙 위반은 요청 전에 해당 입력 아래에 안내하고 서버의 `errors`도 같은 입력 아래에 안내한다. 인증번호 불일치(`AUTH_CODE_INVALID`)는 인증번호 입력 아래에, 그 밖의 `AUTH_`·`REQUEST_` 코드는 서버 `message`를 안내하며 다른 실패는 일반 실패 안내를 표시한다. 요청이 실패해도 입력은 유지하고, 요청 중에는 입력과 제출 버튼을 비활성화한다.
-- 인증번호 다시 받기는 응답의 `resendAvailableInSeconds` 동안 남은 시간을 표시하며 비활성화한다. 이메일 변경은 첫 단계로 돌아간다. 가입 토큰이 거절되면(`AUTH_VERIFICATION_REQUIRED`) 인증번호 단계로, 이미 가입한 이메일이면(`AUTH_EMAIL_ALREADY_REGISTERED`) 이메일 단계로 돌아가 사유를 안내한다. 완료 화면은 로그인과 계정 관리가 후속 기능임을 알린다. 입력은 화면 이동과 새로고침 시 유지하지 않는다.
+- 인증번호 다시 받기는 응답의 `resendAvailableInSeconds` 동안 남은 시간을 표시하며 비활성화한다. 이메일 변경은 첫 단계로 돌아간다. 가입 토큰이 거절되면(`AUTH_VERIFICATION_REQUIRED`) 인증번호 단계로, 이미 가입한 이메일이면(가입 또는 인증번호 다시 받기에서 `AUTH_EMAIL_ALREADY_REGISTERED`) 이메일 단계로 돌아가 사유를 안내한다. 완료 화면은 로그인과 계정 관리가 후속 기능임을 알린다. 입력은 화면 이동과 새로고침 시 유지하지 않는다.

@@ -21,8 +21,13 @@ public record SignUpRequest(
     @Size(max = 64, message = "이메일 인증 정보가 올바르지 않습니다.")
     String verificationToken
 ) {
-    /** Surrounding whitespace is allowed here because the email is trimmed before it is used. */
-    public static final String EMAIL_PATTERN = "^\\s*[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\s*$";
+    /**
+     * ASCII addresses only, without the characters a mail parser reads as address syntax ({@code <>,;:"()[]\}). The
+     * email is the key of the per-email limits and of the unique account, so it has to equal the address that the mail
+     * is delivered to. Surrounding whitespace is allowed because the email is trimmed before it is used.
+     */
+    public static final String EMAIL_PATTERN =
+        "^\\s*[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+\\s*$";
     static final String NICKNAME_PATTERN = "^[^\\p{Cntrl}\\s](?:[^\\p{Cntrl}]{0,18}[^\\p{Cntrl}\\s])$";
     static final String PASSWORD_PATTERN = "^(?=.*[A-Za-z])(?=.*[0-9])[^\\p{Cntrl}]{8,64}$";
 

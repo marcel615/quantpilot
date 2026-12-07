@@ -131,6 +131,10 @@ export default function SignUp() {
     const outcome = await call((signal) => requestVerificationCode(verifiedEmail, signal));
     if (!outcome) return;
     if (outcome.status !== 'ok') {
+      // A resend can find that the address has been registered meanwhile.
+      if (outcome.status === 'rejected' && outcome.code === 'AUTH_EMAIL_ALREADY_REGISTERED') {
+        setStep('email');
+      }
       showRejection(outcome);
       return;
     }

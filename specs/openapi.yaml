@@ -672,7 +672,7 @@ components:
         email:
           type: string
           maxLength: 254
-          description: 앞뒤 공백을 허용하며 서버가 공백 제거·소문자로 정규화한다.
+          description: 앞뒤 공백을 허용하며 서버가 공백 제거·소문자로 정규화한다. ASCII 문자만 허용하고 메일 주소 문법 문자(<>,;:"()[])는 허용하지 않는다.
     VerificationCodeResponse:
       type: object
       required: [expiresInSeconds, resendAvailableInSeconds]
