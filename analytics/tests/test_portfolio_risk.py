@@ -13,7 +13,7 @@ from analysis_service.http import AnalysisDemoHandler
 from conditions.portfolio import resolve_conditions
 from market_data import alpaca
 from market_data.alpaca import DataError
-from portfolio_risk.metrics import Holding, analyze, crash_boundary
+from portfolio_risk.metrics import Holding, analyze, crash_boundary, daily_returns, pearson
 from portfolio_risk.service import (
     DataSourceUnavailable,
     InsufficientData,
@@ -114,6 +114,15 @@ class MetricsTests(TestCase):
         self.assertEqual(result["correlation"]["matrix"], [[1.0]])
         self.assertIsNone(result["correlation"]["averagePairwise"])
         self.assertEqual(result["crashDays"]["count"], 2)
+
+    def test_returns_equal_in_float_precision_have_no_correlation(self):
+        steady = [Decimal(100) * Decimal("1.01") ** day for day in range(61)]
+        noisy = daily_returns(steady)
+        varied = [Decimal("0.01"), Decimal("-0.02")] * 30
+
+        self.assertGreater(len(set(noisy)), 1)  # rounding noise: distinct decimals ...
+        self.assertEqual(len({float(item) for item in noisy}), 1)  # ... but one float
+        self.assertIsNone(pearson(noisy, varied))
 
     def test_flat_prices_have_no_correlation(self):
         flat = [Decimal(100)] * 6

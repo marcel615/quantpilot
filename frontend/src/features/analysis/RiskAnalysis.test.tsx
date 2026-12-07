@@ -147,7 +147,7 @@ it('explains a single holding and a portfolio without a crash day', async () => 
 
   expect(await screen.findByText('하락한 거래일이 없어 급락일이 없습니다.')).toBeTruthy();
   expect(screen.getByText('종목이 하나라 동반 하락을 계산하지 않습니다.')).toBeTruthy();
-  expect(screen.getByText(/가격이 변하지 않은 종목이 있어/)).toBeTruthy();
+  expect(screen.getByText(/수익률이 변하지 않은 종목이 있어/)).toBeTruthy();
 });
 
 it('shows a loading state, then lets the user analyse again', async () => {

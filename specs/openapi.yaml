@@ -315,7 +315,7 @@ components:
             symbols: {type: array, items: {type: string}}
             matrix:
               type: array
-              description: 일간 수익률의 피어슨 상관계수. 가격이 변하지 않은 종목과의 값은 null이다.
+              description: 일간 수익률의 피어슨 상관계수. 수익률이 변하지 않은(분산이 0인) 종목과의 값은 자기 자신과의 값을 포함해 null이다.
               items:
                 type: array
                 items: {type: number, nullable: true}

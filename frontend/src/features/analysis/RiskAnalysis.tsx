@@ -141,8 +141,8 @@ function Report({ report }: { report: RiskReport }) {
       )}
 
       <h5>종목별 위험</h5>
-      <div className="table-scroll">
-        <table className="risk-holdings">
+      <div className="table-scroll" tabIndex={0}>
+        <table className="risk-holdings" aria-label="종목별 위험 지표">
           <thead>
             <tr>
               <th scope="col">종목</th>
@@ -189,12 +189,12 @@ function Correlation({ correlation }: { correlation: RiskReport['correlation'] }
         {averagePairwise === null
           ? symbols.length < 2
             ? '종목이 하나라 상관관계를 계산하지 않습니다.'
-            : '가격이 변하지 않은 종목이 있어 평균 상관계수를 계산하지 않습니다.'
+            : '수익률이 변하지 않은 종목이 있어 평균 상관계수를 계산하지 않습니다.'
           : `종목 쌍의 평균 상관계수는 ${coefficient.format(averagePairwise)}입니다.`}{' '}
         1에 가까울수록 같은 방향으로 움직입니다.
       </p>
       {symbols.length > 1 && (
-        <div className="table-scroll">
+        <div className="table-scroll" tabIndex={0}>
           <table aria-label="종목 간 상관계수">
             <thead>
               <tr>

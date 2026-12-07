@@ -130,7 +130,7 @@ def crash_boundary(returns: Sequence[Decimal]) -> Decimal:
 
 
 def pearson(first: Sequence[Decimal], second: Sequence[Decimal]) -> float | None:
-    """Correlation of two return series; None when either never changes."""
+    """Correlation of two return series; None when either never changes in float precision."""
     if len(set(first)) == 1 or len(set(second)) == 1:
         return None
     a_values = [float(item) for item in first]
@@ -141,6 +141,8 @@ def pearson(first: Sequence[Decimal], second: Sequence[Decimal]) -> float | None
     spread = sqrt(fsum((a - mean_a) ** 2 for a in a_values)) * sqrt(
         fsum((b - mean_b) ** 2 for b in b_values)
     )
+    if spread == 0:  # distinct decimals can still collapse to equal floats
+        return None
     return max(-1.0, min(1.0, covariance / spread))
 
 
