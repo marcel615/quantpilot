@@ -48,6 +48,16 @@ Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 �
 
 백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 타입 검사는 `frontend/`에서 `npm run typecheck`로 실행합니다. `npm run build`는 타입 검사와 Vite 프로덕션 빌드를 순서대로 실행합니다.
 
+### PR 품질 검사
+
+GitHub Actions의 `QuantPilot required CI`는 Spring, React, Python 작업이 모두 성공했을 때 통과합니다. 로컬에서도 같은 명령을 실행합니다.
+
+| 구성 요소 | 작업 위치 | 검사 |
+|---|---|---|
+| Spring | `backend/` | `./gradlew build jacocoTestReport` 또는 Windows의 `.\gradlew.bat build jacocoTestReport`. Checkstyle, 컴파일, 테스트를 실행하고 `build/reports/jacoco/test/html/`에 커버리지 보고서를 생성합니다. PostgreSQL 테스트는 Docker 엔진이 필요합니다. |
+| React | `frontend/` | `npm ci` 후 `npm run lint`, `npm run format:check`, `npm test`, `npm run build`. `npm run format`으로 TypeScript 소스를 정리할 수 있습니다. |
+| Python | `analytics/` | [Analytics 로컬 품질 검사](analytics/README.md#로컬-품질-검사)의 Ruff, mypy, 단위·CLI 테스트를 실행합니다. |
+
 ### PostgreSQL 개발 환경
 
 Docker Compose와 실행 중인 Docker 엔진이 필요합니다. 저장소 루트에 `.env`가 없으면 [예시 파일](.env.example)을 `.env`로 복사합니다. 새 DB에는 로컬 전용 암호를 생성해 `SPRING_DATASOURCE_PASSWORD`에 넣고, 기존 DB 볼륨이 있으면 처음 설정한 암호를 그대로 사용합니다. 값에 공백, `#`, `$`가 있으면 작은따옴표로 감싸고 한 줄에 작성합니다. 실제 `.env`는 Git에서 제외됩니다.

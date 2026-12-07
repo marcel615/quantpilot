@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
 
-from market_data.__main__ import check_sample
+from market_data.sample import check_sample
 from market_data.alpaca import Alpaca, DataError
 from market_data.pipeline import Query, collect, trading_days
 

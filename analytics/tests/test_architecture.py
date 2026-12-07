@@ -7,6 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCIES = {
+    "analysis_service": {"analysis_service", "conditions", "downside"},
     "conditions": {"conditions"},
     "market_data": {"market_data"},
     "forecast": {"forecast", "market_data"},
@@ -28,23 +29,23 @@ def import_targets(node, package):
 def boundary_violations(source, relative_path):
     package = ".".join(relative_path.parts[:-1])
     owner = relative_path.parts[0]
+    allowed = DEPENDENCIES.get(owner, {"analysis_service"})
     for node in ast.walk(ast.parse(source, filename=relative_path.as_posix())):
         for target in import_targets(node, package):
             imported = target.split(".")
+            if imported[0] == "analysis_demo":
+                yield f"{relative_path.as_posix()}:{node.lineno}: {target}"
+                continue
             if imported[0] not in DEPENDENCIES:
                 continue
-            # Allow only the existing CLI-to-CLI sample check.
-            if (
-                relative_path.parts == ("forecast", "__main__.py")
-                and target == "market_data.__main__.check_sample"
-            ):
-                continue
-            if imported[0] not in DEPENDENCIES[owner] or "__main__" in imported[1:]:
+            if imported[0] not in allowed or "__main__" in imported[1:]:
                 yield f"{relative_path.as_posix()}:{node.lineno}: {target}"
 
 
 class ArchitectureTests(unittest.TestCase):
     def test_packages_follow_the_dependency_direction(self):
+        entrypoint = ROOT / "analysis_demo.py"
+        self.assertEqual(list(boundary_violations(entrypoint.read_text(encoding="utf-8"), Path(entrypoint.name))), [])
         for owner in DEPENDENCIES:
             with self.subTest(package=owner):
                 files = sorted((ROOT / owner).rglob("*.py"))
@@ -67,6 +68,10 @@ class ArchitectureTests(unittest.TestCase):
             ("downside/holding_period.py", "from . import __main__"),
             ("forecast/experiment.py", "from market_data.__main__ import check_sample"),
             ("forecast/__main__.py", "from market_data.__main__ import main"),
+            ("conditions/portfolio.py", "from analysis_service import http"),
+            ("conditions/portfolio.py", "import analysis_demo"),
+            ("analysis_service/http.py", "from forecast import experiment"),
+            ("analysis_demo.py", "from conditions import portfolio"),
         )
         for path, source in cases:
             with self.subTest(path=path, source=source):
@@ -74,11 +79,13 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertEqual(len(violations), 1)
                 self.assertTrue(violations[0].startswith(f"{path}:1:"))
 
-    def test_accepts_local_shared_and_existing_cli_helper_imports(self):
+    def test_accepts_local_shared_and_http_boundary_imports(self):
         cases = (
             ("market_data/pipeline.py", "from .alpaca import DataError"),
             ("forecast/experiment.py", "from market_data.pipeline import price_return"),
-            ("forecast/__main__.py", "from market_data.__main__ import check_sample"),
+            ("forecast/__main__.py", "from market_data.sample import check_sample"),
+            ("analysis_demo.py", "from analysis_service.http import AnalysisDemoHandler"),
+            ("analysis_service/http.py", "from conditions.portfolio import resolve_conditions"),
         )
         for path, source in cases:
             with self.subTest(path=path, source=source):
