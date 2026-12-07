@@ -19,11 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/market/instruments")
-class MarketController {
+public class MarketController {
     private final MarketService market;
 
     @GetMapping
-    ResponseEntity<InstrumentSearchResponse> search(
+    public ResponseEntity<InstrumentSearchResponse> search(
         @RequestParam(defaultValue = "") String q,
         @RequestParam(defaultValue = "") String type,
         @RequestParam(defaultValue = "") String classification,
@@ -37,7 +37,7 @@ class MarketController {
     }
 
     @GetMapping("/{symbol}")
-    ResponseEntity<InstrumentResponse> detail(@PathVariable String symbol) {
+    public ResponseEntity<InstrumentResponse> detail(@PathVariable String symbol) {
         Instrument instrument = market.find(symbol);
         if (instrument == null) {
             throw new BusinessException(ErrorCode.INSTRUMENT_NOT_FOUND);
@@ -46,7 +46,7 @@ class MarketController {
     }
 
     @GetMapping("/selection")
-    ResponseEntity<List<InstrumentResponse>> selection(@RequestParam List<String> symbols) {
+    public ResponseEntity<List<InstrumentResponse>> selection(@RequestParam List<String> symbols) {
         if (symbols.size() > 40) {
             throw new BusinessException(ErrorCode.TOO_MANY_INSTRUMENTS);
         }
