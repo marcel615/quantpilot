@@ -8,22 +8,20 @@ import java.util.Set;
 import com.github.marcel615.quantpilot.analysis.client.AnalyticsClient;
 import com.github.marcel615.quantpilot.analysis.client.AnalyticsClient.ConditionsOutcome;
 import com.github.marcel615.quantpilot.analysis.dto.request.ConditionsRequest;
-import com.github.marcel615.quantpilot.analysis.dto.response.ConditionErrors.FieldError;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConfirmedConditions;
+import com.github.marcel615.quantpilot.analysis.exception.InvalidConditionsException;
+import com.github.marcel615.quantpilot.global.exception.BusinessException;
+import com.github.marcel615.quantpilot.global.exception.ErrorCode;
+import com.github.marcel615.quantpilot.global.exception.ErrorResponse.FieldError;
 import com.github.marcel615.quantpilot.market.service.MarketCatalog;
-import org.springframework.http.HttpStatus;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
+@RequiredArgsConstructor
 public class AnalysisConditionsService {
     private final MarketCatalog catalog;
     private final AnalyticsClient analytics;
-
-    public AnalysisConditionsService(MarketCatalog catalog, AnalyticsClient analytics) {
-        this.catalog = catalog;
-        this.analytics = analytics;
-    }
 
     public ConfirmedConditions confirm(ConditionsRequest request) {
         List<FieldError> errors = new ArrayList<>(unsupportedSymbols(request.symbols()));
@@ -32,11 +30,11 @@ public class AnalysisConditionsService {
             errors.addAll(outcome.rejection().errors());
         }
         if (!errors.isEmpty()) {
-            throw new InvalidConditions(errors);
+            throw new InvalidConditionsException(errors);
         }
         ConfirmedConditions confirmed = outcome.confirmed();
         if (confirmed == null || !confirmed.isComplete(request.symbols())) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Incomplete analysis conditions");
+            throw new BusinessException(ErrorCode.INCOMPLETE_ANALYSIS_CONDITIONS);
         }
         return confirmed;
     }
@@ -60,17 +58,5 @@ public class AnalysisConditionsService {
         // Cut on code points so a surrogate pair is never split.
         return symbol.codePointCount(0, symbol.length()) <= 20 ? symbol
             : symbol.substring(0, symbol.offsetByCodePoints(0, 20)) + "…";
-    }
-
-    public static final class InvalidConditions extends RuntimeException {
-        private final List<FieldError> errors;
-
-        private InvalidConditions(List<FieldError> errors) {
-            this.errors = errors;
-        }
-
-        public List<FieldError> errors() {
-            return errors;
-        }
     }
 }

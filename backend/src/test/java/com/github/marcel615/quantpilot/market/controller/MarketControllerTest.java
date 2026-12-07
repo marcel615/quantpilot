@@ -1,18 +1,18 @@
-package com.github.marcel615.quantpilot;
-
-import com.github.marcel615.quantpilot.market.client.FinanceDatabaseClient;
-import com.github.marcel615.quantpilot.market.service.MarketCatalog;
+package com.github.marcel615.quantpilot.market.controller;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
+import com.github.marcel615.quantpilot.market.client.FinanceDatabaseClient;
+import com.github.marcel615.quantpilot.market.exception.MarketCatalogUnavailableException;
+import com.github.marcel615.quantpilot.market.service.MarketCatalog;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,19 +108,32 @@ class MarketControllerTest {
             .andExpect(jsonPath("$[0].symbol").value("SPY"))
             .andExpect(jsonPath("$[1].symbol").value("NVDA"))
             .andExpect(jsonPath("$.length()").value(2));
-        mvc.perform(get("/api/market/instruments/NOPE")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/market/instruments/NOPE"))
+            .andExpect(status().isNotFound())
+            .andExpect(status().reason("Instrument not found"));
+    }
+
+    @Test
+    void rejectsInvalidSearchAndOversizedSelectionWithExistingErrorReasons() throws Exception {
+        mvc.perform(get("/api/market/instruments").param("offset", "-1"))
+            .andExpect(status().isBadRequest())
+            .andExpect(status().reason("Invalid instrument search"));
+        String symbols = ("NVDA,").repeat(40) + "SPY";
+        mvc.perform(get("/api/market/instruments/selection").param("symbols", symbols))
+            .andExpect(status().isBadRequest())
+            .andExpect(status().reason("Too many instruments"));
     }
 
     @Test
     void handlesProviderFailureAsUnavailable() {
-        var failedCatalog = new MarketCatalog(new FinanceDatabaseClient(providerUrl() + "/missing"));
-        assertThatThrownBy(failedCatalog::instruments).isInstanceOf(MarketCatalog.Unavailable.class);
+        MarketCatalog failedCatalog = new MarketCatalog(new FinanceDatabaseClient(providerUrl() + "/missing"));
+        assertThatThrownBy(failedCatalog::instruments).isInstanceOf(MarketCatalogUnavailableException.class);
     }
 
     @Test
     void rejectsPartialCatalogWhenOneSourceReturnsTheWrongCsvSchema() {
-        var failedCatalog = new MarketCatalog(new FinanceDatabaseClient(providerUrl() + "/bad-header"));
-        assertThatThrownBy(failedCatalog::instruments).isInstanceOf(MarketCatalog.Unavailable.class);
+        MarketCatalog failedCatalog = new MarketCatalog(new FinanceDatabaseClient(providerUrl() + "/bad-header"));
+        assertThatThrownBy(failedCatalog::instruments).isInstanceOf(MarketCatalogUnavailableException.class);
     }
 
     private static String providerUrl() {

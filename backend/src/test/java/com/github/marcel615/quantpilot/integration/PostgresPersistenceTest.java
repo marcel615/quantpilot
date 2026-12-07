@@ -1,13 +1,14 @@
-package com.github.marcel615.quantpilot;
+package com.github.marcel615.quantpilot.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
