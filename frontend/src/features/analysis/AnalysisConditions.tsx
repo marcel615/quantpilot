@@ -12,6 +12,7 @@ import {
   type RiskTarget,
   type WeightMode,
 } from './conditionsModel';
+import { RiskAnalysis } from './RiskAnalysis';
 import { useConditionSubmission } from './useConditionSubmission';
 
 const percent = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
@@ -230,6 +231,7 @@ export function AnalysisConditions({
       <div aria-live="polite">
         {current?.status === 'confirmed' && <Confirmation confirmed={current.confirmed} />}
       </div>
+      {current?.status === 'confirmed' && <RiskAnalysis confirmed={current.confirmed} />}
     </form>
   );
 }

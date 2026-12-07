@@ -46,6 +46,8 @@ Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 �
 
 분석 조건은 `#/analysis?symbol=NVDA&symbol=SPY`처럼 종목을 선택한 뒤 **분석 조건** 영역에서 기간·줄이고 싶은 위험·비중을 입력하고 **분석 조건 확인**을 선택합니다. React의 요청은 Spring Boot의 `POST /api/analysis/conditions`를 거쳐 Python Analytics의 `POST /portfolio-conditions`로 전달되며, 확정된 조건 또는 필드별 오류가 표시됩니다. 종목 목록은 외부 공급원에서 불러오므로 인터넷 연결이 필요합니다. 규칙은 [OpenAPI](specs/openapi.yaml)와 [분석 명세](specs/analytics-spec.md#포트폴리오-분석-조건)를 따릅니다.
 
+조건을 확정하면 아래에 **위험 분석 실행**이 나타납니다. 선택하면 React가 Spring Boot의 `POST /api/analysis/risk`를 호출하고, Spring Boot가 종목 업종을 더해 Python Analytics의 `POST /portfolio-risk`로 전달합니다. Analytics가 Alpaca IEX의 분할조정 일봉으로 누적 수익률, 변동성, 최대 낙폭, 급락일, 동반 하락, 종목 간 상관관계와 업종 집중도를 계산해 보여줍니다. 시세를 읽으므로 **루트 `.env`의 `APCA_API_KEY_ID`·`APCA_API_SECRET_KEY`가 필요**하며 Docker Compose도 이 값을 Analytics 컨테이너에 전달합니다. 자격 증명이 없거나 공급원에 접속할 수 없으면 시세 공급원 장애 안내가 표시됩니다. 계산에 필요한 가격이 없는 종목·기간은 결과 대신 부족한 내용을 안내합니다. 규칙은 [분석 명세](specs/analytics-spec.md#포트폴리오-위험-분석)를 따르며, Analytics 단독으로는 `cd analytics`, `python -m portfolio_risk --symbols NVDA SPY --weights 60 40 --start 2025-12-01 --end 2026-11-30`으로 같은 계산을 JSON으로 확인할 수 있습니다.
+
 백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 타입 검사는 `frontend/`에서 `npm run typecheck`로 실행합니다. `npm run build`는 타입 검사와 Vite 프로덕션 빌드를 순서대로 실행합니다.
 
 ### PR 품질 검사

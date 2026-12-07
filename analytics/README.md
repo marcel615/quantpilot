@@ -24,6 +24,16 @@ python -m market_data --symbols NVDA SPY --start 2024-01-01 --end 2024-12-31 --c
 
 계정의 저장 허용 범위와 보존 기간을 확인한 경우에만 개인 환경에서 `--save`를 추가한다. 저장 경로는 `.local/market-data/`다. 요청별 `latest` 파일이 가리키는 실행 디렉터리에 원천 `calendar.json`, `raw.json`, `split.json`과 정제 `prices.csv`, 재현 `metadata.json`이 있다. 실행 디렉터리는 기존 독자가 계속 사용할 수 있도록 보존한다. 보존 기간이 지난 디렉터리는 계정 조건에 맞춰 제거한다. 배포용 소스는 `git archive`처럼 추적 파일만 포함하는 방식으로 패키징한다.
 
+## 포트폴리오 위험 분석
+
+React 화면의 **위험 분석 실행**과 같은 계산을 터미널에서 확인한다. 위 수집 절차와 같은 Alpaca 자격 증명과 시간대 데이터가 필요하며, 가격은 저장하지 않고 메모리에서만 사용한다.
+
+```text
+python -m portfolio_risk --symbols NVDA SPY GLD --weights 50 30 20 --sectors NVDA=Technology SPY=Equity GLD=Commodities --start 2025-12-01 --end 2026-11-30
+```
+
+`--weights`를 생략하면 동일 비중이다. 조건 위반은 종료 코드 2, 가격 부족과 공급원 오류는 종료 코드 1이며 JSON 결과 또는 오류 목록을 출력한다. 뉴욕 기준 오늘의 진행 중 세션은 쓰지 않아 종료일이 오늘 이후이면 전날까지의 완료 거래일로 계산한다. 계산 규칙은 [분석 명세](../specs/analytics-spec.md#포트폴리오-위험-분석)를 따른다.
+
 ## 로컬 품질 검사
 
 Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데이터가 없으면 위의 `tzdata` 안내를 따른다.
@@ -31,13 +41,13 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 ```text
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py
+python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py
 python -m mypy
 python -m unittest discover -s tests -v
 python -m unittest discover -s verification -v
 ```
 
-Ruff 린트는 프로젝트의 Python 파일 전체를 확인합니다. 포맷과 엄격한 타입 검사는 HTTP 진입점, 분석 조건 및 CLI 공용 검증 코드에 적용합니다. 구조 테스트는 계산·수집 패키지의 역방향 의존과 CLI 진입점으로의 import를 검사합니다. 동적 import는 이 검사 범위 밖입니다.
+Ruff 린트는 프로젝트의 Python 파일 전체를 확인합니다. 포맷과 엄격한 타입 검사는 HTTP 진입점, 분석 조건, 포트폴리오 위험 계산 및 CLI 공용 검증 코드에 적용합니다. 구조 테스트는 계산·수집 패키지의 역방향 의존과 CLI 진입점으로의 import를 검사합니다. 동적 import는 이 검사 범위 밖입니다.
 
 합성 데이터로 페이지 처리·정제·재실행, 입력과 거래일의 무결성, 산출물 보존을 검증한다. 학습·검증·평가 구간 분리와 기준일 이후 유효한 가격·거래량을 바꿔도 과거 예측이 유지되는지 검사한다. 이 검사에는 네트워크나 계정이 필요하지 않다.
 

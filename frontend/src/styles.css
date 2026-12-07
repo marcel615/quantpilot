@@ -346,3 +346,42 @@ dd {
   border: 1px solid var(--accent);
   border-radius: .4rem;
 }
+
+.risk-analysis {
+  min-width: 0; /* a wide table scrolls instead of stretching the grid column */
+  margin-top: 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+}
+
+.risk-analysis h5 { margin: 1rem 0 .25rem; }
+
+.risk-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 2rem;
+  margin: 0;
+}
+
+.risk-summary div { display: grid; }
+.risk-summary dd { margin: 0; }
+
+.table-scroll { overflow-x: auto; }
+
+.risk-analysis table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-analysis th,
+.risk-analysis td {
+  padding: .3rem .6rem;
+  border: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.risk-analysis tbody th,
+.risk-holdings th:nth-child(3),
+.risk-holdings td:nth-child(3) { text-align: left; }

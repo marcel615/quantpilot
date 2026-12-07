@@ -17,6 +17,10 @@ services:
 
   analytics:
     build: ./analytics
+    environment:
+      # Alpaca credentials for risk analysis; blank values make it report an unavailable price provider.
+      APCA_API_KEY_ID: ${APCA_API_KEY_ID:-}
+      APCA_API_SECRET_KEY: ${APCA_API_SECRET_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/analysis-demo', timeout=2).close()"]
       interval: 2s

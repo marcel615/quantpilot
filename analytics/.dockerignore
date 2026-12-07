@@ -9,3 +9,5 @@
 !market_data/*.py
 !conditions/
 !conditions/*.py
+!portfolio_risk/
+!portfolio_risk/*.py
