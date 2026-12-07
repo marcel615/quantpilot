@@ -13,11 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/analysis/conditions")
-class AnalysisConditionsController {
+public class AnalysisConditionsController {
     private final AnalysisConditionsService conditions;
 
     @PostMapping
-    ResponseEntity<ConfirmedConditions> confirm(@RequestBody ConditionsRequest request) {
+    public ResponseEntity<ConfirmedConditions> confirm(@RequestBody ConditionsRequest request) {
         return ResponseEntity.ok(conditions.confirm(request));
     }
 }

@@ -9,11 +9,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-class AnalysisDemoController {
+public class AnalysisDemoController {
     private final AnalyticsClient analytics;
 
     @GetMapping("/api/dev/analysis-demo")
-    ResponseEntity<AnalysisDemoResponse> analyze() {
+    public ResponseEntity<AnalysisDemoResponse> analyze() {
         return ResponseEntity.ok(analytics.analyzeDemo());
     }
 }

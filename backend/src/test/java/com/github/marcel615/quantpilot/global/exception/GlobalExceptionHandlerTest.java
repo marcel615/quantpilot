@@ -10,9 +10,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -34,6 +41,22 @@ import org.springframework.web.server.ResponseStatusException;
 class GlobalExceptionHandlerTest {
     @Autowired
     private MockMvc mvc;
+
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    private Logger handlerLogger;
+
+    @BeforeEach
+    void captureHandlerLogs() {
+        handlerLogger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        logs.start();
+        handlerLogger.addAppender(logs);
+    }
+
+    @AfterEach
+    void releaseHandlerLogs() {
+        handlerLogger.detachAppender(logs);
+        logs.stop();
+    }
 
     @Nested
     @DisplayName("비즈니스 예외")
@@ -78,6 +101,32 @@ class GlobalExceptionHandlerTest {
                 .andReturn();
 
             assertThat(result.getResponse().getContentAsString()).doesNotContain("10.0.0.7", "connection refused");
+        }
+
+        @Test
+        @DisplayName("원인 예외가 있는 5xx는 오류 코드와 함께 스택 트레이스를 기록한다")
+        void logsAServerFailureWithItsCause() throws Exception {
+            mvc.perform(get("/probe/upstream")).andExpect(status().isBadGateway());
+
+            assertThat(logs.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                assertThat(event.getFormattedMessage())
+                    .isEqualTo("Request GET /probe/upstream failed with ANALYSIS_UNAVAILABLE");
+                assertThat(event.getThrowableProxy().getCause().getMessage()).contains("connection refused");
+            });
+        }
+
+        @Test
+        @DisplayName("원인 예외가 없는 5xx는 스택 트레이스 없이 경고로 기록한다")
+        void logsAnExpectedOutageWithoutATrace() throws Exception {
+            mvc.perform(get("/probe/outage")).andExpect(status().isServiceUnavailable());
+
+            assertThat(logs.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getFormattedMessage())
+                    .isEqualTo("Request GET /probe/outage failed with MARKET_CATALOG_UNAVAILABLE");
+                assertThat(event.getThrowableProxy()).isNull();
+            });
         }
     }
 
@@ -132,6 +181,50 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("REQUEST_UNSUPPORTED_MEDIA_TYPE"));
         }
+
+        @Test
+        @DisplayName("지원하지 않는 메서드의 405는 Allow 헤더를 유지하고 text/html 요청에도 JSON으로 응답한다")
+        void keepsTheAllowHeaderForABrowserNavigation() throws Exception {
+            mvc.perform(post("/probe/count").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "GET"))
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                    {"code":"REQUEST_METHOD_NOT_ALLOWED","message":"지원하지 않는 요청 방식입니다.","errors":[]}
+                    """, JsonCompareMode.STRICT));
+        }
+
+        @Test
+        @DisplayName("지원하지 않는 미디어 타입의 415는 Accept 헤더를 유지한다")
+        void keepsTheAcceptHeaderOfAnUnsupportedMediaType() throws Exception {
+            mvc.perform(post("/probe/body").contentType(MediaType.TEXT_PLAIN).content("text"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().string("Accept", MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                    {"code":"REQUEST_UNSUPPORTED_MEDIA_TYPE","message":"지원하지 않는 요청 본문 형식입니다.","errors":[]}
+                    """, JsonCompareMode.STRICT));
+        }
+
+        @Test
+        @DisplayName("제공할 수 없는 응답 형식의 406도 같은 구조의 JSON으로 응답한다")
+        void answersANotAcceptableRequestWithJson() throws Exception {
+            mvc.perform(get("/probe/json").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                    {"code":"REQUEST_NOT_ACCEPTABLE","message":"요청한 응답 형식을 제공할 수 없습니다.","errors":[]}
+                    """, JsonCompareMode.STRICT));
+        }
+
+        @Test
+        @DisplayName("없는 경로의 404는 text/html 요청에도 JSON으로 응답한다")
+        void answersAMissingPathWithJsonForABrowserNavigation() throws Exception {
+            mvc.perform(get("/probe/missing").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("REQUEST_NOT_FOUND"));
+        }
     }
 
     @Nested
@@ -145,6 +238,30 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.code").value("REQUEST_INVALID"))
                 .andExpect(jsonPath("$.errors").isEmpty());
+        }
+
+        @Test
+        @DisplayName("ResponseStatusException의 5xx 상태도 폴백의 500으로 바꾸지 않고 요청 정보와 함께 기록한다")
+        void keepsAndLogsTheServerStatusOfAResponseStatusException() throws Exception {
+            mvc.perform(get("/probe/unavailable"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("SERVER_INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.errors").isEmpty());
+
+            assertThat(logs.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                assertThat(event.getFormattedMessage()).isEqualTo("Framework failure on GET /probe/unavailable");
+                assertThat(event.getThrowableProxy()).isNotNull();
+            });
+        }
+
+        @Test
+        @DisplayName("4xx 프레임워크 오류는 장애 로그를 남기지 않는다")
+        void doesNotLogAClientFailure() throws Exception {
+            mvc.perform(get("/probe/conflict")).andExpect(status().isConflict());
+
+            assertThat(logs.list).isEmpty();
         }
     }
 
@@ -163,6 +280,18 @@ class GlobalExceptionHandlerTest {
                 .andReturn();
 
             assertThat(result.getResponse().getContentAsString()).doesNotContain("jdbc:", "IllegalStateException");
+        }
+
+        @Test
+        @DisplayName("요청 메서드·URI와 원인 예외의 스택 트레이스를 오류로 기록한다")
+        void logsTheRequestAndTheStackTrace() throws Exception {
+            mvc.perform(get("/probe/boom")).andExpect(status().isInternalServerError());
+
+            assertThat(logs.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                assertThat(event.getFormattedMessage()).isEqualTo("Unexpected failure on GET /probe/boom");
+                assertThat(event.getThrowableProxy().getClassName()).isEqualTo("java.lang.IllegalStateException");
+            });
         }
     }
 
@@ -199,6 +328,21 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/probe/conflict")
         String conflict() {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "already running");
+        }
+
+        @GetMapping("/probe/outage")
+        String outage() {
+            throw new BusinessException(ErrorCode.MARKET_CATALOG_UNAVAILABLE);
+        }
+
+        @GetMapping("/probe/unavailable")
+        String unavailable() {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "maintenance window");
+        }
+
+        @GetMapping(value = "/probe/json", produces = MediaType.APPLICATION_JSON_VALUE)
+        String json() {
+            return "{}";
         }
 
         @GetMapping("/probe/boom")
