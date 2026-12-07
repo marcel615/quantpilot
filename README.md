@@ -89,6 +89,19 @@ Flyway는 `backend/src/main/resources/db/migration/`의 SQL을 적용합니다. 
 기능의 완료 조건에 필요한 명세·Analytics 변경을 같은 Jira Task와 PR에서 처리합니다. 공식 명세는 승인 후 같은 PR에 반영합니다. Task·Epic별 설계 결정과 계약 변경 협의는 [기획 및 설계](https://marcel615.atlassian.net/wiki/spaces/QP/pages/4161542), 운영 흐름은 [프로젝트 안내](https://marcel615.atlassian.net/wiki/spaces/QP/pages/3866634)에서 확인합니다.
 
 
+### 이메일 인증 회원가입
+
+설정 화면의 **이메일로 회원가입**(`#/signup`)에서 이메일 인증번호를 받아 계정을 만듭니다. 인증 메일은 로컬 개발용 [Mailpit](https://mailpit.axllent.org/)이 받아 보관하므로 실제 메일은 발송되지 않습니다. Docker Compose 전체 실행(`docker compose up -d --build --wait`)에는 Mailpit이 포함되며, 메일은 `http://127.0.0.1:8025`(`QUANTPILOT_MAIL_UI_PORT`로 변경)에서 확인합니다.
+
+호스트에서 Spring Boot를 실행할 때는 PostgreSQL과 Mailpit을 함께 시작합니다. 회원가입 API는 `postgres` 프로필에서만 동작하며 SMTP 기본 주소는 `127.0.0.1:1025`입니다.
+
+```sh
+docker compose up -d --wait postgres mailpit
+node scripts/run-local-postgres.mjs
+```
+
+실제 SMTP 서버로 보내려면 `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE`를 지정하고 발신 주소는 `QUANTPILOT_AUTH_SIGNUP_MAIL_FROM`으로 지정합니다. Compose는 루트 `.env`에서, `scripts/run-local-postgres.mjs`는 셸 환경 변수에서 읽습니다. 인증번호·토큰 규칙과 오류는 [인증 정책](specs/auth-policy.md#회원가입-이메일-인증)과 [OpenAPI](specs/openapi.yaml)를 따릅니다. 로그인과 IP 단위 요청 제한은 후속 기능입니다.
+
 ### 시장·종목 탐색
 
 Spring Boot와 React를 실행한 뒤 시장·종목 메뉴에서 종목명·티커를 검색할 수 있습니다. 종목 상세 또는 분석 화면에서 분석 대상을 선택할 수 있습니다. 검색은 [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase)의 미국 거래소 주식·ETF 메타데이터를 사용합니다. 서버가 최초 요청 때 동일 커밋의 파일을 함께 읽어 메모리에 보관합니다. 공급원 연결 실패는 화면에 안내하며 잠시 후 다시 시도할 수 있습니다. 분류 미제공 종목은 전체 검색 결과에 표시합니다. 데이터 출처는 [FinanceDatabase MIT 라이선스](https://github.com/JerBouma/FinanceDatabase/blob/ddb8432236b4ca145cefd505e44fb748eefd58b5/LICENSE)와 [고정 스냅샷](https://github.com/JerBouma/FinanceDatabase/tree/ddb8432236b4ca145cefd505e44fb748eefd58b5/database)에서 확인할 수 있습니다.

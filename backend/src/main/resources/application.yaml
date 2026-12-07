@@ -28,6 +28,14 @@ spring:
   flyway:
     # Keep using the history created before the quantpilot schema exists in the search path.
     default-schema: public
+  # Mail goes to the local Mailpit by default; set SPRING_MAIL_* to use a real SMTP server.
+  mail:
+    host: 127.0.0.1
+    port: 1025
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   jpa:
     open-in-view: false
     hibernate:

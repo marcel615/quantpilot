@@ -1,5 +1,6 @@
 package com.github.marcel615.quantpilot.global.exception;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -13,6 +14,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpMediaTypeException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -47,6 +49,20 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(code.getStatus())
             .contentType(MediaType.APPLICATION_JSON)
             .body(ErrorResponse.of(code, List.of(new FieldError("body", code.getMessage()))));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidArguments(MethodArgumentNotValidException exception) {
+        ErrorCode code = ErrorCode.INVALID_REQUEST;
+        List<FieldError> errors = exception.getBindingResult().getFieldErrors().stream()
+            .map(error -> new FieldError(error.getField(), Objects.requireNonNullElse(error.getDefaultMessage(),
+                "값을 확인해 주세요.")))
+            .sorted(Comparator.comparing(FieldError::field).thenComparing(FieldError::message))
+            .distinct()
+            .toList();
+        return ResponseEntity.status(code.getStatus())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(ErrorResponse.of(code, errors));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)

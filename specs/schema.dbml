@@ -1,8 +1,36 @@
-// 초기 작성 양식이다. 프로젝트에서 작성·검토·승인하기 전에는 공식 설계가 아니다.
-// 프로젝트의 실제 테이블·컬럼·타입·제약·인덱스·관계를 작성한다.
-// DBML로 표현하기 어려운 동작과 설계 이유는 프로젝트가 정한 명세에 기록한다.
-// 미결정 타입, 기본값, 삭제 동작 또는 인덱스를 임의로 확정하지 않는다.
+// QuantPilot 데이터 모델. 현재는 회원가입(QP-32) 테이블만 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
+// 스키마는 PostgreSQL의 `quantpilot` 스키마이며 Flyway 마이그레이션(backend/src/main/resources/db/migration)이 원본이다.
 
 Project quantpilot {
-  Note: 'QuantPilot 데이터 모델 초안. 테이블과 관계는 검토 후 정의한다.'
+  database_type: 'PostgreSQL'
+  Note: 'QuantPilot 데이터 모델. 회원가입 이메일 인증의 users와 signup_verifications를 정의한다.'
+}
+
+Table quantpilot.users {
+  id uuid [pk]
+  email varchar(254) [not null, unique, note: '앞뒤 공백 제거·소문자 정규화 값. CHECK (email = lower(btrim(email)))']
+  nickname varchar(20) [not null]
+  password_hash varchar(60) [not null, note: 'BCrypt 해시']
+  created_at timestamptz [not null]
+
+  Note: '가입한 계정. 이메일 유일 제약이 동시 가입의 마지막 방어선이다.'
+}
+
+Table quantpilot.signup_verifications {
+  id uuid [pk]
+  email varchar(254) [not null, note: '정규화한 이메일. users를 참조하지 않는다(가입 전 이메일).']
+  code_hash varchar(60) [not null, note: '인증번호의 BCrypt 해시']
+  code_expires_at timestamptz [not null]
+  failed_attempts integer [not null, default: 0]
+  token_hash varchar(64) [note: '인증 성공 시 발급한 가입 토큰의 SHA-256 해시(hex)']
+  token_expires_at timestamptz
+  consumed_at timestamptz [note: '가입에 사용한 시각']
+  created_at timestamptz [not null]
+
+  indexes {
+    (email, created_at) [name: 'ix_signup_verifications_email_created_at', note: 'created_at 내림차순. 최신 발급과 시간당 발급 수 조회']
+    token_hash [unique, name: 'uq_signup_verifications_token_hash', note: 'WHERE token_hash IS NOT NULL']
+  }
+
+  Note: '이메일별 인증번호 발급 기록. 가입에 성공하면 해당 이메일의 기록을 삭제하고, 하루가 지난 기록은 다음 발급 때 삭제한다.'
 }

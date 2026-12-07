@@ -13,7 +13,8 @@ export type RoutePath =
   | '/portfolios/holdings'
   | '/portfolios/management'
   | '/alerts'
-  | '/settings';
+  | '/settings'
+  | '/signup';
 type SelectionPath = '/market' | '/analysis' | '/analysis/compare';
 export type RouteDestination =
   RoutePath | `${SelectionPath}?${string}` | `/market/detail?symbol=${string}`;

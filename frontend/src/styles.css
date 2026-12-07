@@ -341,6 +341,44 @@ dd {
 
 .field-error { margin: 0; }
 
+.auth-form form {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+}
+
+.auth-form p { margin: 0; }
+
+.auth-field {
+  display: grid;
+  gap: .3rem;
+}
+
+.auth-field input {
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #94a3b8;
+  border-radius: .35rem;
+  padding: .5rem;
+}
+
+.auth-field [aria-invalid="true"] { border-color: #a02b28; }
+
+.auth-form .field-error { color: #a02b28; }
+
+.auth-form form > button { justify-self: start; }
+
+.auth-form .actions { margin-top: 0; }
+
+button.secondary-button {
+  background: #fff;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+button.secondary-button:hover { background: #e0eee7; }
+
 .confirmation {
   padding: .75rem 1rem;
   border: 1px solid var(--accent);
