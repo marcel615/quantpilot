@@ -2,7 +2,9 @@ openapi: 3.0.3
 info:
   title: QuantPilot API
   version: 0.1.0
-  description: 미국 상장 주식과 ETF 탐색에 필요한 종목 메타데이터를 제공하고, 포트폴리오 분석 조건을 확인한다.
+  description: |
+    미국 상장 주식과 ETF 탐색에 필요한 종목 메타데이터를 제공하고, 포트폴리오 분석 조건을 확인한다.
+    Spring MVC가 처리하는 모든 오류 응답은 `application/json`의 `ErrorResponse`(`code`, `message`, `errors`) 하나로 통일한다. HTTP 상태는 응답 상태로만 제공한다.
 paths:
   /api/market/instruments:
     get:
@@ -39,7 +41,12 @@ paths:
                     items: {type: string}
                   total: {type: integer, minimum: 0}
                   nextOffset: {type: integer, minimum: 0, nullable: true}
-        '400': {description: 검색 조건 오류}
+        '400':
+          description: 검색 조건 오류. `code`는 `MARKET_INVALID_SEARCH`이거나 형식·누락 오류의 `REQUEST_INVALID`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/CatalogUnavailable'}
   /api/market/instruments/selection:
     get:
@@ -62,7 +69,12 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/Instrument'}
-        '400': {description: 조회할 심볼 목록 오류}
+        '400':
+          description: 조회할 심볼 목록 오류. `code`는 `MARKET_TOO_MANY_INSTRUMENTS`이거나 누락·형식 오류의 `REQUEST_INVALID`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/CatalogUnavailable'}
   /api/market/instruments/{symbol}:
     get:
@@ -78,7 +90,12 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Instrument'}
-        '404': {description: 미지원 종목}
+        '404':
+          description: 미지원 종목. `code`는 `MARKET_INSTRUMENT_NOT_FOUND`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/CatalogUnavailable'}
   /api/analysis/conditions:
     post:
@@ -99,16 +116,31 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ConfirmedAnalysisConditions'}
         '400':
-          description: 조건 오류. 모든 오류를 `errors`로 함께 반환한다. 읽을 수 없는 본문의 필드는 `body`다.
+          description: |
+            조건 오류. `ANALYSIS_INVALID_CONDITIONS`는 모든 필드 오류를 `errors`로 함께 반환한다.
+            읽을 수 없는 본문은 `REQUEST_BODY_UNREADABLE`이며 필드는 `body`다.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ConditionErrors'}
-        '502': {description: Analytics 서비스를 사용할 수 없거나 완전하지 않은 응답}
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '502':
+          description: Analytics 서비스를 사용할 수 없거나 완전하지 않은 응답. `code`는 `ANALYSIS_UNAVAILABLE`, `ANALYSIS_INCOMPLETE_CONDITIONS`, `ANALYSIS_UNREADABLE_REJECTION` 중 하나다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
         '503': {$ref: '#/components/responses/CatalogUnavailable'}
 components:
   responses:
     CatalogUnavailable:
-      description: 종목 목록을 공급원에서 불러올 수 없음
+      description: 종목 목록을 공급원에서 불러올 수 없음. `code`는 `MARKET_CATALOG_UNAVAILABLE`다.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
+    InternalError:
+      description: 예상하지 못한 서버 오류. `code`는 `SERVER_INTERNAL_ERROR`이며 내부 정보는 포함하지 않는다.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorResponse'}
   schemas:
     Instrument:
       type: object
@@ -179,17 +211,44 @@ components:
             weights:
               type: object
               required: [mode, allocations]
-    ConditionErrors:
+    ErrorResponse:
       type: object
-      required: [errors]
+      description: |
+        모든 오류 응답의 본문. 필드별 오류가 없으면 `errors`는 빈 배열이다.
+        지원하지 않는 경로·메서드·미디어 타입(`REQUEST_NOT_FOUND`, `REQUEST_METHOD_NOT_ALLOWED`, `REQUEST_UNSUPPORTED_MEDIA_TYPE`)도 같은 본문을 사용한다.
+      required: [code, message, errors]
       properties:
+        code:
+          type: string
+          description: 안정적인 서비스 오류 코드. 클라이언트는 `message`가 아니라 이 값으로 분기한다.
+          enum:
+            - ANALYSIS_INVALID_CONDITIONS
+            - ANALYSIS_UNAVAILABLE
+            - ANALYSIS_INCOMPLETE_RESULT
+            - ANALYSIS_INCOMPLETE_CONDITIONS
+            - ANALYSIS_UNREADABLE_REJECTION
+            - MARKET_INVALID_SEARCH
+            - MARKET_TOO_MANY_INSTRUMENTS
+            - MARKET_INSTRUMENT_NOT_FOUND
+            - MARKET_CATALOG_UNAVAILABLE
+            - REQUEST_BODY_UNREADABLE
+            - REQUEST_INVALID
+            - REQUEST_NOT_FOUND
+            - REQUEST_METHOD_NOT_ALLOWED
+            - REQUEST_NOT_ACCEPTABLE
+            - REQUEST_UNSUPPORTED_MEDIA_TYPE
+            - SERVER_INTERNAL_ERROR
+        message:
+          type: string
+          description: 사용자에게 그대로 보여줄 수 있는 한국어 기본 안내
         errors:
           type: array
-          items:
-            type: object
-            required: [field, message]
-            properties:
-              field:
-                type: string
-                description: 오류 위치. 예) symbols, period.endDate, weights.allocations[1].weightPercent
-              message: {type: string}
+          items: {$ref: '#/components/schemas/FieldError'}
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: 오류 위치. 예) symbols, period.endDate, weights.allocations[1].weightPercent, body
+        message: {type: string}

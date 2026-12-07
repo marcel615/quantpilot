@@ -1,3 +1,4 @@
+import type { FieldError } from '../../shared/apiError';
 import type { InstrumentSymbol } from '../../shared/symbols';
 
 export const RISK_TARGETS = [
@@ -8,7 +9,7 @@ export const RISK_TARGETS = [
 
 export type RiskTarget = (typeof RISK_TARGETS)[number]['value'];
 export type WeightMode = 'AUTO' | 'MANUAL';
-export type FieldError = { field: string; message: string };
+export type { FieldError };
 type Period = { startDate: string; endDate: string };
 
 type Allocation = { symbol: string; weightPercent: number };

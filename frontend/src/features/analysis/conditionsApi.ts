@@ -1,14 +1,14 @@
 import { isArrayOf, isFiniteNumber, isRecord, isString } from '../../shared/json';
+import { readApiError } from '../../shared/apiError';
 import { RISK_TARGETS, type Confirmed, type FieldError } from './conditionsModel';
 
 export type ConditionsOutcome =
   | { status: 'confirmed'; confirmed: Confirmed }
   | { status: 'rejected'; errors: FieldError[] }
-  | { status: 'failed' };
+  | { status: 'failed'; message?: string };
 
-function isFieldError(value: unknown): value is FieldError {
-  return isRecord(value) && typeof value.field === 'string' && typeof value.message === 'string';
-}
+// Error codes whose `errors` tell the user which input to fix.
+const INPUT_ERROR_CODES = ['ANALYSIS_INVALID_CONDITIONS', 'REQUEST_BODY_UNREADABLE'];
 
 function isConfirmed(value: unknown): value is Confirmed {
   if (!isRecord(value) || !isArrayOf(value.symbols, isString)) return false;
@@ -42,13 +42,19 @@ export async function submitConditions(
     signal,
   });
   if (response.ok) {
-    const payload: unknown = await response.json();
-    if (isConfirmed(payload)) return { status: 'confirmed', confirmed: payload };
-  } else if (response.status === 400) {
-    const payload: unknown = await response.json();
-    if (isRecord(payload) && isArrayOf(payload.errors, isFieldError) && payload.errors.length > 0) {
-      return { status: 'rejected', errors: payload.errors };
-    }
+    const payload: unknown = await response.json().catch(() => undefined);
+    return isConfirmed(payload)
+      ? { status: 'confirmed', confirmed: payload }
+      : { status: 'failed' };
   }
-  return { status: 'failed' };
+  const error = await readApiError(response);
+  if (
+    response.status === 400 &&
+    error &&
+    INPUT_ERROR_CODES.includes(error.code) &&
+    error.errors.length > 0
+  ) {
+    return { status: 'rejected', errors: error.errors };
+  }
+  return { status: 'failed', message: error?.message };
 }

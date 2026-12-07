@@ -3,21 +3,47 @@ package com.github.marcel615.quantpilot.global.exception;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 
+/** HTTP status, stable service error code and a user-safe default message of every API failure. */
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
-    INVALID_CONDITIONS(HttpStatus.BAD_REQUEST, "Invalid analysis conditions"),
-    UNREADABLE_CONDITIONS(HttpStatus.BAD_REQUEST, "요청 본문의 형식이 올바르지 않습니다."),
-    INVALID_INSTRUMENT_SEARCH(HttpStatus.BAD_REQUEST, "Invalid instrument search"),
-    TOO_MANY_INSTRUMENTS(HttpStatus.BAD_REQUEST, "Too many instruments"),
-    INSTRUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "Instrument not found"),
-    MARKET_CATALOG_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Market catalog unavailable"),
-    ANALYTICS_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "Analysis unavailable"),
-    INCOMPLETE_ANALYSIS_RESULT(HttpStatus.BAD_GATEWAY, "Incomplete analysis result"),
-    UNREADABLE_ANALYTICS_REJECTION(HttpStatus.BAD_GATEWAY, "Unreadable rejection"),
-    INCOMPLETE_ANALYSIS_CONDITIONS(HttpStatus.BAD_GATEWAY, "Incomplete analysis conditions");
+    INVALID_CONDITIONS(HttpStatus.BAD_REQUEST, "ANALYSIS_INVALID_CONDITIONS", "분석 조건을 확인해 주세요."),
+    INVALID_REQUEST_BODY(HttpStatus.BAD_REQUEST, "REQUEST_BODY_UNREADABLE", "요청 본문의 형식이 올바르지 않습니다."),
+    INVALID_REQUEST(HttpStatus.BAD_REQUEST, "REQUEST_INVALID", "요청 값을 확인해 주세요."),
+    INVALID_INSTRUMENT_SEARCH(HttpStatus.BAD_REQUEST, "MARKET_INVALID_SEARCH", "종목 검색 조건을 확인해 주세요."),
+    TOO_MANY_INSTRUMENTS(HttpStatus.BAD_REQUEST, "MARKET_TOO_MANY_INSTRUMENTS", "한 번에 확인할 수 있는 종목은 40개까지입니다."),
+    INSTRUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "MARKET_INSTRUMENT_NOT_FOUND", "지원하지 않는 종목입니다."),
+    RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "REQUEST_NOT_FOUND", "요청한 경로를 찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "REQUEST_METHOD_NOT_ALLOWED", "지원하지 않는 요청 방식입니다."),
+    NOT_ACCEPTABLE(HttpStatus.NOT_ACCEPTABLE, "REQUEST_NOT_ACCEPTABLE", "요청한 응답 형식을 제공할 수 없습니다."),
+    UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "REQUEST_UNSUPPORTED_MEDIA_TYPE", "지원하지 않는 요청 본문 형식입니다."),
+    MARKET_CATALOG_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "MARKET_CATALOG_UNAVAILABLE",
+        "종목 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."),
+    ANALYTICS_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "ANALYSIS_UNAVAILABLE",
+        "분석 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+    INCOMPLETE_ANALYSIS_RESULT(HttpStatus.BAD_GATEWAY, "ANALYSIS_INCOMPLETE_RESULT",
+        "분석 결과가 완전하지 않습니다. 잠시 후 다시 시도해 주세요."),
+    UNREADABLE_ANALYTICS_REJECTION(HttpStatus.BAD_GATEWAY, "ANALYSIS_UNREADABLE_REJECTION",
+        "분석 서비스의 응답을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
+    INCOMPLETE_ANALYSIS_CONDITIONS(HttpStatus.BAD_GATEWAY, "ANALYSIS_INCOMPLETE_CONDITIONS",
+        "확정된 분석 조건이 완전하지 않습니다. 잠시 후 다시 시도해 주세요."),
+    INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SERVER_INTERNAL_ERROR",
+        "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
     private final HttpStatus status;
+    private final String code;
     private final String message;
+
+    /** Picks the code for a failure raised by the web framework before or around a controller. */
+    public static ErrorCode forFramework(HttpStatusCode status) {
+        return switch (status.value()) {
+            case 404 -> RESOURCE_NOT_FOUND;
+            case 405 -> METHOD_NOT_ALLOWED;
+            case 406 -> NOT_ACCEPTABLE;
+            case 415 -> UNSUPPORTED_MEDIA_TYPE;
+            default -> status.is5xxServerError() ? INTERNAL_SERVER_ERROR : INVALID_REQUEST;
+        };
+    }
 }

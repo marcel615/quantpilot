@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.github.marcel615.quantpilot.market.Instrument;
+import com.github.marcel615.quantpilot.market.dto.InstrumentSearchResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +17,7 @@ public class MarketService {
     private static final int PAGE_SIZE = 24;
     private final MarketCatalog catalog;
 
-    public Search search(String q, String type, String classification, int offset) {
+    public InstrumentSearchResult search(String q, String type, String classification, int offset) {
         String query = q.strip().toUpperCase(Locale.ROOT);
         List<Instrument> candidates = catalog.instruments().values().stream()
             .filter(row -> type.isEmpty() || type.equals(row.type()))
@@ -30,7 +31,7 @@ public class MarketService {
             .toList();
         int from = Math.min(offset, matches.size());
         int to = Math.min(from + PAGE_SIZE, matches.size());
-        return new Search(matches.subList(from, to), classifications, matches.size(), to < matches.size() ? to : null);
+        return new InstrumentSearchResult(matches.subList(from, to), classifications, matches.size(), to < matches.size() ? to : null);
     }
 
     public Instrument find(String symbol) {
@@ -41,13 +42,6 @@ public class MarketService {
         Map<String, Instrument> instruments = catalog.instruments();
         return symbols.stream().distinct().map(instruments::get).filter(Objects::nonNull).toList();
     }
-
-    public record Search(
-        List<Instrument> instruments,
-        List<String> classifications,
-        int total,
-        Integer nextOffset
-    ) {}
 
     private static int relevance(Instrument row, String query) {
         if (row.symbol().equals(query)) {

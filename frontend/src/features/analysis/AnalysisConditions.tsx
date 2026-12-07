@@ -222,7 +222,10 @@ export function AnalysisConditions({
         </button>
       </div>
       {current?.status === 'failed' && (
-        <p role="alert">분석 조건을 확인하지 못했습니다. 서비스 상태를 확인하고 다시 시도하세요.</p>
+        <p role="alert">
+          {current.message ??
+            '분석 조건을 확인하지 못했습니다. 서비스 상태를 확인하고 다시 시도하세요.'}
+        </p>
       )}
       <div aria-live="polite">
         {current?.status === 'confirmed' && <Confirmation confirmed={current.confirmed} />}

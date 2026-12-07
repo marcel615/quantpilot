@@ -155,6 +155,9 @@ class AnalysisConditionsControllerTest {
 
         submit(VALID.replace("[\"NVDA\",\"SPY\"]", "[\"NVDA\",\"NOPE\"]"))
             .andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.code").value("ANALYSIS_INVALID_CONDITIONS"))
+            .andExpect(jsonPath("$.message").value("분석 조건을 확인해 주세요."))
             .andExpect(jsonPath("$.errors.length()").value(2))
             .andExpect(jsonPath("$.errors[0].field").value("symbols"))
             .andExpect(jsonPath("$.errors[0].message").value("지원하지 않는 종목입니다: NOPE"))
@@ -206,8 +209,10 @@ class AnalysisConditionsControllerTest {
     @Test
     void rejectsUnreadableBodies() throws Exception {
         submit("{not json").andExpect(status().isBadRequest())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
             .andExpect(content().json("""
-                {"errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
+                {"code":"REQUEST_BODY_UNREADABLE","message":"요청 본문의 형식이 올바르지 않습니다.",
+                 "errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
                 """, JsonCompareMode.STRICT));
         submit("{\"symbols\":\"NVDA\"}").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("body"));
@@ -220,25 +225,34 @@ class AnalysisConditionsControllerTest {
 
         submit(VALID).andExpect(status().isBadRequest())
             .andExpect(content().json("""
-                {"errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
+                {"code":"REQUEST_BODY_UNREADABLE","message":"요청 본문의 형식이 올바르지 않습니다.",
+                 "errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
                 """, JsonCompareMode.STRICT));
     }
 
     @Test
     void reportsAnalyticsFailuresAndIncompleteAnswersAsBadGateway() throws Exception {
         reply.set(new Reply(500, "{}"));
-        submit(VALID).andExpect(status().isBadGateway());
+        submit(VALID).andExpect(status().isBadGateway())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(content().json("""
+                {"code":"ANALYSIS_UNAVAILABLE","message":"분석 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.","errors":[]}
+                """, JsonCompareMode.STRICT));
 
         reply.set(new Reply(200, "{\"symbols\":[\"NVDA\",\"SPY\"]}"));
-        submit(VALID).andExpect(status().isBadGateway());
+        submit(VALID).andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("ANALYSIS_INCOMPLETE_CONDITIONS"));
 
         reply.set(new Reply(200, CONFIRMED.replace("\"NVDA\",\"SPY\"]", "\"NVDA\"]")));
-        submit(VALID).andExpect(status().isBadGateway());
+        submit(VALID).andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("ANALYSIS_INCOMPLETE_CONDITIONS"));
 
         reply.set(new Reply(422, "{}"));
-        submit(VALID).andExpect(status().isBadGateway());
+        submit(VALID).andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("ANALYSIS_UNREADABLE_REJECTION"));
 
         reply.set(new Reply(400, "{\"errors\":[{\"field\":\"body\",\"message\":\"size\"}]}"));
-        submit(VALID).andExpect(status().isBadGateway());
+        submit(VALID).andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("ANALYSIS_UNAVAILABLE"));
     }
 }
