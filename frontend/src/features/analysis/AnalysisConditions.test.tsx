@@ -58,6 +58,8 @@ it('preserves the weight after rejection and handles an invalid response on retr
       .mockResolvedValueOnce(
         Response.json(
           {
+            code: 'ANALYSIS_INVALID_CONDITIONS',
+            message: '분석 조건을 확인해 주세요.',
             errors: [
               { field: 'weights.minimumWeightPercent', message: '최소 비중이 너무 큽니다.' },
             ],
@@ -79,6 +81,71 @@ it('preserves the weight after rejection and handles an invalid response on retr
   await user.click(screen.getByRole('button', { name: '분석 조건 확인' }));
   expect((await screen.findByRole('alert')).textContent).toContain('다시 시도하세요.');
   expect(screen.queryByRole('region', { name: '확정된 분석 조건' })).toBeNull();
+});
+
+it('shows an unreadable-request error under the form and keeps what was typed', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      Response.json(
+        {
+          code: 'REQUEST_BODY_UNREADABLE',
+          message: '요청 본문의 형식이 올바르지 않습니다.',
+          errors: [{ field: 'body', message: '요청 본문의 형식이 올바르지 않습니다.' }],
+        },
+        { status: 400 },
+      ),
+    ),
+  );
+  const user = userEvent.setup();
+  render(<AnalysisConditions selectedSymbols={symbols} />);
+  const minimum = screen.getByLabelText<HTMLInputElement>('종목별 최소 비중 (%, 선택)');
+  await user.type(minimum, '5');
+
+  await user.click(screen.getByRole('button', { name: '분석 조건 확인' }));
+
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    '요청 본문의 형식이 올바르지 않습니다.',
+  );
+  expect(minimum.value).toBe('5');
+});
+
+it('shows the service message for a service failure and a fallback when the body is not the common JSON', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json(
+          {
+            code: 'ANALYSIS_UNAVAILABLE',
+            message: '분석 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+            errors: [],
+          },
+          { status: 502 },
+        ),
+      )
+      .mockResolvedValueOnce(new Response('<html>Bad Gateway</html>', { status: 502 }))
+      .mockResolvedValueOnce(
+        Response.json({ errors: [{ field: 'symbols', message: '구형' }] }, { status: 400 }),
+      ),
+  );
+  const user = userEvent.setup();
+  render(<AnalysisConditions selectedSymbols={symbols} />);
+  const submit = screen.getByRole('button', { name: '분석 조건 확인' });
+
+  await user.click(submit);
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    '분석 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+  );
+
+  await user.click(submit);
+  expect((await screen.findByRole('alert')).textContent).toContain('다시 시도하세요.');
+
+  await user.click(submit);
+  const failure = await screen.findByRole('alert');
+  expect(failure.textContent).toContain('다시 시도하세요.');
+  expect(failure.textContent).not.toContain('구형');
 });
 
 it('ignores an obsolete response even when the form returns to the same value', async () => {

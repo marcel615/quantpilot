@@ -6,13 +6,13 @@ import java.util.Objects;
 import java.util.Set;
 
 import com.github.marcel615.quantpilot.analysis.client.AnalyticsClient;
-import com.github.marcel615.quantpilot.analysis.client.AnalyticsClient.ConditionsOutcome;
+import com.github.marcel615.quantpilot.analysis.client.ConditionsOutcome;
 import com.github.marcel615.quantpilot.analysis.dto.request.ConditionsRequest;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConfirmedConditions;
 import com.github.marcel615.quantpilot.analysis.exception.InvalidConditionsException;
 import com.github.marcel615.quantpilot.global.exception.BusinessException;
 import com.github.marcel615.quantpilot.global.exception.ErrorCode;
-import com.github.marcel615.quantpilot.global.exception.ErrorResponse.FieldError;
+import com.github.marcel615.quantpilot.global.exception.FieldError;
 import com.github.marcel615.quantpilot.market.service.MarketCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

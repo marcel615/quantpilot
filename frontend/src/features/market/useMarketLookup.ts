@@ -1,7 +1,23 @@
 import { useEffect, useState } from 'react';
+import { readApiError } from '../../shared/apiError';
 
 type Lookup<T> =
   { status: 'idle' | 'loading' | 'missing' | 'error' } | { status: 'ready'; data: T };
+
+// Only the service's own "unsupported instrument" answer means the symbol is missing;
+// any other 404, e.g. from a proxy, is a failure the user can retry.
+async function isMissing(response: Response) {
+  const error = await readApiError(response);
+  return response.status === 404 && error?.code === 'MARKET_INSTRUMENT_NOT_FOUND';
+}
+
+async function readData<T>(
+  response: Response,
+  isData: (value: unknown) => value is T,
+): Promise<Lookup<T>> {
+  const payload: unknown = await response.json();
+  return isData(payload) ? { status: 'ready', data: payload } : { status: 'error' };
+}
 
 export function useMarketLookup<T>(
   url: string | null,
@@ -16,11 +32,9 @@ export function useMarketLookup<T>(
     async function load(endpoint: string) {
       try {
         const result = await fetch(endpoint, { signal: request.signal });
-        const payload: unknown = result.ok ? await result.json() : null;
-        const lookup: Lookup<T> =
-          result.ok && isData(payload)
-            ? { status: 'ready', data: payload }
-            : { status: result.status === 404 ? 'missing' : 'error' };
+        const lookup: Lookup<T> = result.ok
+          ? await readData(result, isData)
+          : { status: (await isMissing(result)) ? 'missing' : 'error' };
         if (!request.signal.aborted) setResponse({ url: endpoint, attempt, lookup });
       } catch {
         if (!request.signal.aborted)

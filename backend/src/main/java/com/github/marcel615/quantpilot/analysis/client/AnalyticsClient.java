@@ -73,9 +73,4 @@ public class AnalyticsClient {
             throw new BusinessException(ErrorCode.ANALYTICS_UNAVAILABLE, exception);
         }
     }
-
-    public record ConditionsOutcome(
-        ConfirmedConditions confirmed,
-        ConditionErrors rejection
-    ) {}
 }

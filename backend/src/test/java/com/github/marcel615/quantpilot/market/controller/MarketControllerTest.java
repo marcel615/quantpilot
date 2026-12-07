@@ -2,6 +2,7 @@ package com.github.marcel615.quantpilot.market.controller;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -110,18 +112,43 @@ class MarketControllerTest {
             .andExpect(jsonPath("$.length()").value(2));
         mvc.perform(get("/api/market/instruments/NOPE"))
             .andExpect(status().isNotFound())
-            .andExpect(status().reason("Instrument not found"));
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.code").value("MARKET_INSTRUMENT_NOT_FOUND"))
+            .andExpect(jsonPath("$.message").value("지원하지 않는 종목입니다."))
+            .andExpect(jsonPath("$.errors").isEmpty());
     }
 
     @Test
-    void rejectsInvalidSearchAndOversizedSelectionWithExistingErrorReasons() throws Exception {
+    void rejectsInvalidSearchAndOversizedSelectionWithTheCommonErrorResponse() throws Exception {
         mvc.perform(get("/api/market/instruments").param("offset", "-1"))
             .andExpect(status().isBadRequest())
-            .andExpect(status().reason("Invalid instrument search"));
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.code").value("MARKET_INVALID_SEARCH"))
+            .andExpect(jsonPath("$.errors").isEmpty());
         String symbols = ("NVDA,").repeat(40) + "SPY";
         mvc.perform(get("/api/market/instruments/selection").param("symbols", symbols))
             .andExpect(status().isBadRequest())
-            .andExpect(status().reason("Too many instruments"));
+            .andExpect(jsonPath("$.code").value("MARKET_TOO_MANY_INSTRUMENTS"));
+    }
+
+    @Test
+    void reportsFrameworkInputFailuresWithTheFieldThatCausedThem() throws Exception {
+        mvc.perform(get("/api/market/instruments").param("offset", "many"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("REQUEST_INVALID"))
+            .andExpect(jsonPath("$.errors[0].field").value("offset"));
+        mvc.perform(get("/api/market/instruments/selection"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("REQUEST_INVALID"))
+            .andExpect(jsonPath("$.errors[0].field").value("symbols"));
+    }
+
+    @Test
+    void answersABrowserNavigationWithTheJsonErrorContract() throws Exception {
+        mvc.perform(get("/api/market/instruments/NOPE").accept(MediaType.TEXT_HTML))
+            .andExpect(status().isNotFound())
+            .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.code").value("MARKET_INSTRUMENT_NOT_FOUND"));
     }
 
     @Test

@@ -10,9 +10,4 @@ public record AnalysisWeights(
     String mode,
     BigDecimal minimumWeightPercent,
     List<Allocation> allocations
-) {
-    public record Allocation(
-        String symbol,
-        BigDecimal weightPercent
-    ) {}
-}
+) {}

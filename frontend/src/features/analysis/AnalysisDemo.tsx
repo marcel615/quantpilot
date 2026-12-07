@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { readApiError } from '../../shared/apiError';
 import { isFiniteNumber, isRecord } from '../../shared/json';
 
 type AnalysisDemoResult = {
@@ -6,21 +7,25 @@ type AnalysisDemoResult = {
   maximumDrawdown: number;
 };
 
+const FAILURE_MESSAGE = '분석을 실행하지 못했습니다. 서비스 상태를 확인하고 다시 시도하세요.';
+
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 2 });
 
 export default function AnalysisDemo() {
   const [result, setResult] = useState<AnalysisDemoResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   async function runAnalysis() {
     setLoading(true);
-    setFailed(false);
+    setFailure(null);
     setResult(null);
     try {
       const response = await fetch('/api/dev/analysis-demo', { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error('Analysis request failed');
+        const error = await readApiError(response);
+        setFailure(error?.message ?? FAILURE_MESSAGE);
+        return;
       }
       const analysis: unknown = await response.json();
       if (
@@ -35,7 +40,7 @@ export default function AnalysisDemo() {
         maximumDrawdown: analysis.maximumDrawdown,
       });
     } catch {
-      setFailed(true);
+      setFailure(FAILURE_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -47,9 +52,7 @@ export default function AnalysisDemo() {
       <button type="button" onClick={runAnalysis} disabled={loading}>
         {loading ? '분석 중…' : '예제 분석 실행'}
       </button>
-      {failed && (
-        <p role="alert">분석을 실행하지 못했습니다. 서비스 상태를 확인하고 다시 시도하세요.</p>
-      )}
+      {failure && <p role="alert">{failure}</p>}
       <div aria-live="polite">
         {result && (
           <dl>
