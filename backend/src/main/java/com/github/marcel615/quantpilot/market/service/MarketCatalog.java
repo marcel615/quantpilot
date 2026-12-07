@@ -3,29 +3,34 @@ package com.github.marcel615.quantpilot.market.service;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletionException;
 
 import com.github.marcel615.quantpilot.market.client.FinanceDatabaseClient;
-import com.github.marcel615.quantpilot.market.dto.response.InstrumentResponse;
+import com.github.marcel615.quantpilot.market.Instrument;
 import com.fasterxml.jackson.databind.RuntimeJsonMappingException;
 import org.springframework.stereotype.Service;
 
 @Service
 public class MarketCatalog {
     private final FinanceDatabaseClient provider;
-    private volatile Map<String, InstrumentResponse> instruments;
+    private volatile Map<String, Instrument> instruments;
     private long retryAfter;
 
     public MarketCatalog(FinanceDatabaseClient provider) {
         this.provider = provider;
     }
 
-    public Map<String, InstrumentResponse> instruments() {
-        Map<String, InstrumentResponse> current = instruments;
+    public Map<String, Instrument> instruments() {
+        Map<String, Instrument> current = instruments;
         return current == null ? load() : current;
     }
 
-    private synchronized Map<String, InstrumentResponse> load() {
+    public Set<String> supportedSymbols() {
+        return instruments().keySet();
+    }
+
+    private synchronized Map<String, Instrument> load() {
         if (instruments != null) {
             return instruments;
         }

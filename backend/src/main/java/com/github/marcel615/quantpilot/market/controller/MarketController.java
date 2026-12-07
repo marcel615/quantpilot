@@ -2,6 +2,7 @@ package com.github.marcel615.quantpilot.market.controller;
 
 import java.util.List;
 
+import com.github.marcel615.quantpilot.market.Instrument;
 import com.github.marcel615.quantpilot.market.dto.response.InstrumentResponse;
 import com.github.marcel615.quantpilot.market.dto.response.InstrumentSearchResponse;
 import com.github.marcel615.quantpilot.market.service.MarketCatalog;
@@ -34,16 +35,16 @@ class MarketController {
             || !List.of("", "STOCK", "ETF").contains(type)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid instrument search");
         }
-        return market.search(q, type, classification, offset);
+        return InstrumentSearchResponse.from(market.search(q, type, classification, offset));
     }
 
     @GetMapping("/{symbol}")
     InstrumentResponse detail(@PathVariable String symbol) {
-        InstrumentResponse instrument = market.find(symbol);
+        Instrument instrument = market.find(symbol);
         if (instrument == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found");
         }
-        return instrument;
+        return InstrumentResponse.from(instrument);
     }
 
     @GetMapping("/selection")
@@ -51,7 +52,7 @@ class MarketController {
         if (symbols.size() > 40) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many instruments");
         }
-        return market.selection(symbols);
+        return InstrumentResponse.fromAll(market.selection(symbols));
     }
 
     @ExceptionHandler(MarketCatalog.Unavailable.class)

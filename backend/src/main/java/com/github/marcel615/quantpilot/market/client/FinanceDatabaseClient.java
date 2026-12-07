@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import com.github.marcel615.quantpilot.market.dto.response.InstrumentResponse;
+import com.github.marcel615.quantpilot.market.Instrument;
 import com.fasterxml.jackson.dataformat.csv.CsvMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,7 +47,7 @@ public class FinanceDatabaseClient {
         this.baseUrl = baseUrl;
     }
 
-    public Map<String, InstrumentResponse> download() throws IOException {
+    public Map<String, Instrument> download() throws IOException {
         var sources = Stream.concat(
             sources("equities", "STOCK", List.of("NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS")),
             sources("etfs", "ETF", List.of("NMS", "NGM", "NCM", "NYQ", "PCX", "BTS"))
@@ -58,7 +58,7 @@ public class FinanceDatabaseClient {
                     .timeout(Duration.ofSeconds(12)).GET().build(),
                 HttpResponse.BodyHandlers.ofByteArray()))
             .toList();
-        var result = new LinkedHashMap<String, InstrumentResponse>();
+        var result = new LinkedHashMap<String, Instrument>();
         for (int i = 0; i < sources.size(); i++) {
             var response = downloads.get(i).join();
             if (response.statusCode() != 200) {
@@ -76,7 +76,7 @@ public class FinanceDatabaseClient {
         return exchanges.stream().map(exchange -> new Source(category + "/" + exchange + ".csv", type, exchange));
     }
 
-    private void addRows(Source source, byte[] content, Map<String, InstrumentResponse> target) throws IOException {
+    private void addRows(Source source, byte[] content, Map<String, Instrument> target) throws IOException {
         validateHeader(source, content);
         var schema = CsvSchema.emptySchema().withHeader();
         var reader = csv.readerFor(Map.class).with(schema);
@@ -95,7 +95,7 @@ public class FinanceDatabaseClient {
                 String sector = field(row, equity ? "sector" : "category_group");
                 // FinanceDatabase uses '-' for share classes, TradingView uses '.'.
                 String widgetSymbol = venue.tradingView() + ":" + symbol.replace('-', '.');
-                target.put(symbol, new InstrumentResponse(symbol, name, source.type(), venue.name(), sector,
+                target.put(symbol, new Instrument(symbol, name, source.type(), venue.name(), sector,
                     classification, widgetSymbol));
             }
         }

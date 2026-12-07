@@ -1,8 +1,10 @@
+import { useLayoutEffect } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { AnalysisConditions } from './AnalysisConditions';
+import { useConditionSubmission } from './useConditionSubmission';
 
 const symbols = ['NVDA', 'SPY'];
 const confirmed = {
@@ -112,4 +114,23 @@ it('ignores an obsolete response even when the form returns to the same value', 
     '2021-01-02',
   );
   expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
+});
+
+it('keeps a new request started before the previous revision effect is cleaned up', async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json(confirmed));
+  vi.stubGlobal('fetch', fetch);
+
+  function SubmitAfterCommit({ enabled }: { enabled: boolean }) {
+    const { result, submit } = useConditionSubmission(enabled ? 'current' : 'previous');
+    useLayoutEffect(() => {
+      if (enabled && result === undefined) void submit([]);
+    }, [enabled, result, submit]);
+    return <output>{result?.status}</output>;
+  }
+  const { rerender } = render(<SubmitAfterCommit enabled={false} />);
+  rerender(<SubmitAfterCommit enabled />);
+
+  await screen.findByText('confirmed');
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0][1].signal.aborted).toBe(false);
 });

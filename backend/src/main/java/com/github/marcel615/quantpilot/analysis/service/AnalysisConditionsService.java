@@ -2,15 +2,14 @@ package com.github.marcel615.quantpilot.analysis.service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import com.github.marcel615.quantpilot.analysis.client.AnalyticsClient;
 import com.github.marcel615.quantpilot.analysis.client.AnalyticsClient.ConditionsOutcome;
 import com.github.marcel615.quantpilot.analysis.dto.request.ConditionsRequest;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConditionErrors.FieldError;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConfirmedConditions;
-import com.github.marcel615.quantpilot.market.dto.response.InstrumentResponse;
 import com.github.marcel615.quantpilot.market.service.MarketCatalog;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -46,10 +45,10 @@ public class AnalysisConditionsService {
         if (symbols == null || symbols.isEmpty()) {
             return List.of();
         }
-        Map<String, InstrumentResponse> supported = catalog.instruments();
+        Set<String> supported = catalog.supportedSymbols();
         // Echo only a few, shortened names so a huge request cannot be reflected back.
         List<String> unsupported = symbols.stream().filter(Objects::nonNull).distinct()
-            .filter(symbol -> !supported.containsKey(symbol)).limit(5)
+            .filter(symbol -> !supported.contains(symbol)).limit(5)
             .map(AnalysisConditionsService::shorten).toList();
         if (unsupported.isEmpty()) {
             return List.of();
