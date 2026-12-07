@@ -9,6 +9,8 @@ spring:
 
 quantpilot:
   analysis-demo-url: http://127.0.0.1:8001
+  # Risk analysis fetches prices from the market data provider, so it may take far longer than the other calls.
+  analysis-risk-timeout: 120s
 
 ---
 spring:

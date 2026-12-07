@@ -29,6 +29,10 @@ public enum ErrorCode {
         "분석 서비스의 응답을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     INCOMPLETE_ANALYSIS_CONDITIONS(HttpStatus.BAD_GATEWAY, "ANALYSIS_INCOMPLETE_CONDITIONS",
         "확정된 분석 조건이 완전하지 않습니다. 잠시 후 다시 시도해 주세요."),
+    INSUFFICIENT_ANALYSIS_DATA(HttpStatus.UNPROCESSABLE_ENTITY, "ANALYSIS_INSUFFICIENT_DATA",
+        "분석에 필요한 가격 데이터가 부족합니다. 분석 기간이나 종목을 바꿔 주세요."),
+    MARKET_DATA_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "ANALYSIS_DATA_SOURCE_UNAVAILABLE",
+        "시세 공급원을 사용할 수 없습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SERVER_INTERNAL_ERROR",
         "서버에서 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.");
 
