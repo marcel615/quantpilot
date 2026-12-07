@@ -1,14 +1,14 @@
-package com.github.marcel615.quantpilot;
+package com.github.marcel615.quantpilot.analysis.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +32,7 @@ class AnalysisDemoControllerTest {
         analytics = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         analytics.createContext("/analysis-demo", exchange -> {
             try (exchange) {
-                var bytes = response.getBytes(StandardCharsets.UTF_8);
+                byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, bytes.length);
                 exchange.getResponseBody().write(bytes);
@@ -66,6 +66,7 @@ class AnalysisDemoControllerTest {
                 {"cumulativeReturn":0.1}
                 """;
         mvc.perform(get("/api/dev/analysis-demo"))
-                .andExpect(status().isBadGateway());
+                .andExpect(status().isBadGateway())
+                .andExpect(status().reason("Incomplete analysis result"));
     }
 }

@@ -6,20 +6,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 
-import com.github.marcel615.quantpilot.market.client.FinanceDatabaseClient;
-import com.github.marcel615.quantpilot.market.Instrument;
 import com.fasterxml.jackson.databind.RuntimeJsonMappingException;
+import com.github.marcel615.quantpilot.market.Instrument;
+import com.github.marcel615.quantpilot.market.client.FinanceDatabaseClient;
+import com.github.marcel615.quantpilot.market.exception.MarketCatalogUnavailableException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class MarketCatalog {
     private final FinanceDatabaseClient provider;
     private volatile Map<String, Instrument> instruments;
     private long retryAfter;
-
-    public MarketCatalog(FinanceDatabaseClient provider) {
-        this.provider = provider;
-    }
 
     public Map<String, Instrument> instruments() {
         Map<String, Instrument> current = instruments;
@@ -35,22 +34,14 @@ public class MarketCatalog {
             return instruments;
         }
         if (retryAfter != 0 && retryAfter - System.nanoTime() > 0) {
-            throw new Unavailable();
+            throw new MarketCatalogUnavailableException();
         }
         try {
             instruments = provider.download();
             return instruments;
         } catch (IOException | RuntimeJsonMappingException | CompletionException error) {
             retryAfter = System.nanoTime() + Duration.ofSeconds(20).toNanos();
-            throw new Unavailable(error);
-        }
-    }
-
-    public static final class Unavailable extends RuntimeException {
-        private Unavailable() {}
-
-        private Unavailable(Throwable cause) {
-            super(cause);
+            throw new MarketCatalogUnavailableException(error);
         }
     }
 }

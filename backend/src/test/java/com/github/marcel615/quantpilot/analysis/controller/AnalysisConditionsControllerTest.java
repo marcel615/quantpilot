@@ -1,31 +1,35 @@
-package com.github.marcel615.quantpilot;
+package com.github.marcel615.quantpilot.analysis.controller;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.Headers;
-import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -54,7 +58,10 @@ class AnalysisConditionsControllerTest {
     private static final AtomicReference<String> received = new AtomicReference<>();
     private static final AtomicReference<Headers> receivedHeaders = new AtomicReference<>();
 
-    private record Reply(int status, String body) {}
+    private record Reply(
+        int status,
+        String body
+    ) {}
 
     @Autowired
     private MockMvc mvc;
@@ -86,7 +93,7 @@ class AnalysisConditionsControllerTest {
             try (exchange) {
                 receivedHeaders.set(exchange.getRequestHeaders());
                 received.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                var current = reply.get();
+                Reply current = reply.get();
                 byte[] bytes = current.body().getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(current.status(), bytes.length);
@@ -129,7 +136,7 @@ class AnalysisConditionsControllerTest {
             .andExpect(jsonPath("$.weights.allocations[1].weightPercent").value(39.5))
             .andExpect(content().string(not(containsString("minimumWeightPercent"))));
 
-        var forwarded = new ObjectMapper().readTree(received.get());
+        JsonNode forwarded = new ObjectMapper().readTree(received.get());
         assertEquals("NVDA", forwarded.at("/symbols/0").asText());
         assertEquals("2026-01-02", forwarded.at("/period/endDate").asText());
         assertEquals("MAX_DRAWDOWN", forwarded.get("riskTarget").asText());
@@ -199,9 +206,22 @@ class AnalysisConditionsControllerTest {
     @Test
     void rejectsUnreadableBodies() throws Exception {
         submit("{not json").andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors[0].field").value("body"));
+            .andExpect(content().json("""
+                {"errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
+                """, JsonCompareMode.STRICT));
         submit("{\"symbols\":\"NVDA\"}").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("body"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 422})
+    void preservesExistingBodyErrorForUnreadableAnalyticsJson(int analyticsStatus) throws Exception {
+        reply.set(new Reply(analyticsStatus, "{not json"));
+
+        submit(VALID).andExpect(status().isBadRequest())
+            .andExpect(content().json("""
+                {"errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
+                """, JsonCompareMode.STRICT));
     }
 
     @Test

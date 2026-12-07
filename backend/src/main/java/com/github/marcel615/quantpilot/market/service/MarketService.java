@@ -7,16 +7,14 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.github.marcel615.quantpilot.market.Instrument;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class MarketService {
     private static final int PAGE_SIZE = 24;
     private final MarketCatalog catalog;
-
-    public MarketService(MarketCatalog catalog) {
-        this.catalog = catalog;
-    }
 
     public Search search(String q, String type, String classification, int offset) {
         String query = q.strip().toUpperCase(Locale.ROOT);
@@ -44,7 +42,12 @@ public class MarketService {
         return symbols.stream().distinct().map(instruments::get).filter(Objects::nonNull).toList();
     }
 
-    public record Search(List<Instrument> instruments, List<String> classifications, int total, Integer nextOffset) {}
+    public record Search(
+        List<Instrument> instruments,
+        List<String> classifications,
+        int total,
+        Integer nextOffset
+    ) {}
 
     private static int relevance(Instrument row, String query) {
         if (row.symbol().equals(query)) {

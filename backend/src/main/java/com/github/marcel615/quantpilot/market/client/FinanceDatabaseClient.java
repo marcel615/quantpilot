@@ -14,12 +14,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import com.github.marcel615.quantpilot.market.Instrument;
+import com.fasterxml.jackson.databind.MappingIterator;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.dataformat.csv.CsvMapper;
 import com.fasterxml.jackson.dataformat.csv.CsvSchema;
+import com.github.marcel615.quantpilot.market.Instrument;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -48,19 +51,19 @@ public class FinanceDatabaseClient {
     }
 
     public Map<String, Instrument> download() throws IOException {
-        var sources = Stream.concat(
+        List<Source> sources = Stream.concat(
             sources("equities", "STOCK", List.of("NMS", "NGM", "NCM", "NYQ", "ASE", "PCX", "BTS")),
             sources("etfs", "ETF", List.of("NMS", "NGM", "NCM", "NYQ", "PCX", "BTS"))
         ).toList();
-        var downloads = sources.stream()
+        List<CompletableFuture<HttpResponse<byte[]>>> downloads = sources.stream()
             .map(source -> http.sendAsync(
                 HttpRequest.newBuilder(URI.create(baseUrl + "/" + source.path()))
                     .timeout(Duration.ofSeconds(12)).GET().build(),
                 HttpResponse.BodyHandlers.ofByteArray()))
             .toList();
-        var result = new LinkedHashMap<String, Instrument>();
+        Map<String, Instrument> result = new LinkedHashMap<>();
         for (int i = 0; i < sources.size(); i++) {
-            var response = downloads.get(i).join();
+            HttpResponse<byte[]> response = downloads.get(i).join();
             if (response.statusCode() != 200) {
                 throw new IOException("FinanceDatabase returned HTTP " + response.statusCode());
             }
@@ -78,18 +81,18 @@ public class FinanceDatabaseClient {
 
     private void addRows(Source source, byte[] content, Map<String, Instrument> target) throws IOException {
         validateHeader(source, content);
-        var schema = CsvSchema.emptySchema().withHeader();
-        var reader = csv.readerFor(Map.class).with(schema);
-        try (var rows = reader.<Map<String, String>>readValues(content)) {
+        CsvSchema schema = CsvSchema.emptySchema().withHeader();
+        ObjectReader reader = csv.readerFor(Map.class).with(schema);
+        try (MappingIterator<Map<String, String>> rows = reader.readValues(content)) {
             while (rows.hasNextValue()) {
-                var row = rows.nextValue();
+                Map<String, String> row = rows.nextValue();
                 String symbol = field(row, "symbol");
                 String name = field(row, "name");
                 if (!TICKER.matcher(symbol).matches() || name.isEmpty() || !"USD".equals(field(row, "currency"))
                     || !source.exchange().equals(field(row, "exchange")) || delisted(row)) {
                     continue;
                 }
-                var venue = VENUES.get(source.exchange());
+                Venue venue = VENUES.get(source.exchange());
                 boolean equity = "STOCK".equals(source.type());
                 String classification = field(row, equity ? "industry" : "category");
                 String sector = field(row, equity ? "sector" : "category_group");
@@ -102,14 +105,14 @@ public class FinanceDatabaseClient {
     }
 
     private static void validateHeader(Source source, byte[] content) throws IOException {
-        try (var reader = new BufferedReader(new InputStreamReader(
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
             new ByteArrayInputStream(content), StandardCharsets.UTF_8))) {
             String header = reader.readLine();
             if (header == null) {
                 throw new IOException("Invalid FinanceDatabase CSV response");
             }
             String[] fields = header.replace("\uFEFF", "").split(",", -1);
-            var names = Set.copyOf(List.of(fields));
+            Set<String> names = Set.copyOf(List.of(fields));
             boolean equity = "STOCK".equals(source.type());
             String grouping = equity ? "sector" : "category_group";
             String classification = equity ? "industry" : "category";
@@ -129,6 +132,13 @@ public class FinanceDatabaseClient {
         return row.getOrDefault(key, "").strip();
     }
 
-    private record Venue(String name, String tradingView) {}
-    private record Source(String path, String type, String exchange) {}
+    private record Venue(
+        String name,
+        String tradingView
+    ) {}
+    private record Source(
+        String path,
+        String type,
+        String exchange
+    ) {}
 }
