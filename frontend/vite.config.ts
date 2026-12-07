@@ -6,6 +6,7 @@ export default defineConfig({
     proxy: {
       '/api/market': 'http://127.0.0.1:8080',
       '/api/analysis': 'http://127.0.0.1:8080',
+      '/api/auth': 'http://127.0.0.1:8080',
       '/api/dev/analysis-demo': 'http://127.0.0.1:8080',
     },
   },

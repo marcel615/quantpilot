@@ -15,6 +15,18 @@ services:
       timeout: 3s
       retries: 30
 
+  # Local SMTP server that catches the signup verification mails. Open http://127.0.0.1:8025 to read them.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:${QUANTPILOT_MAIL_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   analytics:
     build: ./analytics
     environment:
@@ -34,6 +46,8 @@ services:
         condition: service_healthy
       analytics:
         condition: service_healthy
+      mailpit:
+        condition: service_healthy
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_PROFILES_ACTIVE: postgres
@@ -41,6 +55,14 @@ services:
       SPRING_DATASOURCE_USERNAME: quantpilot
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD in the project root .env}
       QUANTPILOT_ANALYSIS_DEMO_URL: http://analytics:8001
+      # Signup verification mail: Mailpit by default; point these at a real SMTP server to send actual mail.
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE:-false}
+      QUANTPILOT_AUTH_SIGNUP_MAIL_FROM: ${QUANTPILOT_AUTH_SIGNUP_MAIL_FROM:-no-reply@quantpilot.local}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/dev/analysis-demo"]
       interval: 2s
