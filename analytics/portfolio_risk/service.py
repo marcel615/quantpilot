@@ -1,12 +1,13 @@
 """Fetch split-adjusted daily closes in memory and analyze a confirmed portfolio."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from conditions.portfolio import ConditionError, ConfirmedConditions
+from conditions.portfolio import ConditionError, ConfirmedConditions, ConfirmedPeriod
 from market_data.alpaca import Alpaca, DataError, fetch_calendar
 from market_data.pipeline import Query, collect_mode
 
@@ -33,16 +34,27 @@ def new_york_today() -> date:
     return datetime.now(ZoneInfo(MARKET_ZONE)).date()
 
 
-def analyze_portfolio(
-    conditions: ConfirmedConditions,
-    sectors: Mapping[str, str],
+@dataclass(frozen=True)
+class Prices:
+    """Completed sessions of the period and one split-adjusted close per symbol and session."""
+
+    days: list[date]
+    closes: dict[str, list[Decimal]]
+
+
+def load_prices(
+    symbols: Sequence[str],
+    period: ConfirmedPeriod,
+    fields: Mapping[str, str],
     get: Callable[[str, dict[str, Any]], str],
     today: date,
-) -> dict[str, Any]:
-    """Metrics for completed New York sessions of the period; `today` is excluded."""
-    symbols = conditions["symbols"]
-    start = date.fromisoformat(conditions["period"]["startDate"])
-    end = min(date.fromisoformat(conditions["period"]["endDate"]), today - timedelta(days=1))
+) -> Prices:
+    """Closes for completed New York sessions of the period; `today` is excluded.
+
+    A symbol missing any session is a shortage reported on `fields[symbol]`; nothing is filled in.
+    """
+    start = date.fromisoformat(period["startDate"])
+    end = min(date.fromisoformat(period["endDate"]), today - timedelta(days=1))
     if end < start:
         raise _period_shortage("분석 기간에 완료된 거래일이 없습니다.")
     zone = ZoneInfo(MARKET_ZONE)
@@ -61,37 +73,63 @@ def analyze_portfolio(
         raise DataSourceUnavailable(str(error)) from None
 
     shortages = []
-    for index, symbol in enumerate(symbols):
+    for symbol in symbols:
         missing = [day for day in days if (symbol, day) not in values]
         if missing:
             shortages.append(
                 ConditionError(
-                    f"symbols[{index}]",
+                    fields[symbol],
                     f"{symbol}: {missing[0]} 포함 {len(missing)}개 거래일의 가격이 없어 분석할 수 없습니다.",
                 )
             )
     if shortages:
         raise InsufficientData(shortages)
+    return Prices(
+        days,
+        {
+            symbol: [Decimal(values[symbol, day][CLOSE_COLUMN]) for day in days]
+            for symbol in symbols
+        },
+    )
 
+
+def analyze_portfolio(
+    conditions: ConfirmedConditions,
+    sectors: Mapping[str, str],
+    get: Callable[[str, dict[str, Any]], str],
+    today: date,
+) -> dict[str, Any]:
+    """Metrics for completed New York sessions of the period; `today` is excluded."""
+    symbols = conditions["symbols"]
+    prices = load_prices(
+        symbols,
+        conditions["period"],
+        {symbol: f"symbols[{index}]" for index, symbol in enumerate(symbols)},
+        get,
+        today,
+    )
     holdings = [
         Holding(
             symbol=allocation["symbol"],
             weight_percent=allocation["weightPercent"],
             sector=sectors.get(allocation["symbol"], ""),
-            closes=[Decimal(values[allocation["symbol"], day][CLOSE_COLUMN]) for day in days],
+            closes=prices.closes[allocation["symbol"]],
         )
         for allocation in conditions["weights"]["allocations"]
     ]
-    iso_days = [day.isoformat() for day in days]
     return {
         "conditions": conditions,
-        "dataPeriod": {
-            "startDate": iso_days[0],
-            "endDate": iso_days[-1],
-            "tradingDays": len(days),
-            "returnDays": len(days) - 1,
-        },
-        **analyze(holdings, iso_days),
+        "dataPeriod": data_period(prices.days),
+        **analyze(holdings, [day.isoformat() for day in prices.days]),
+    }
+
+
+def data_period(days: Sequence[date]) -> dict[str, Any]:
+    return {
+        "startDate": days[0].isoformat(),
+        "endDate": days[-1].isoformat(),
+        "tradingDays": len(days),
+        "returnDays": len(days) - 1,
     }
 
 

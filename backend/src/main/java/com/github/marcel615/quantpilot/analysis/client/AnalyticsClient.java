@@ -6,10 +6,12 @@ import java.util.List;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.marcel615.quantpilot.analysis.dto.request.ComparisonRequest;
 import com.github.marcel615.quantpilot.analysis.dto.request.ConditionsRequest;
 import com.github.marcel615.quantpilot.analysis.dto.response.AnalysisDemoResponse;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConditionErrors;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConfirmedConditions;
+import com.github.marcel615.quantpilot.analysis.dto.response.PortfolioComparisonResponse;
 import com.github.marcel615.quantpilot.analysis.dto.response.PortfolioRiskResponse;
 import com.github.marcel615.quantpilot.analysis.exception.InvalidConditionsException;
 import com.github.marcel615.quantpilot.global.exception.BusinessException;
@@ -24,7 +26,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/** HTTP client for the Python analytics service: short timeouts, except for the price-fetching risk analysis. */
+/** HTTP client for the Python analytics service: short timeouts, except for the price-fetching analyses. */
 @Component
 public class AnalyticsClient {
     private final RestClient client;
@@ -88,14 +90,23 @@ public class AnalyticsClient {
 
     /** Fetches prices and calculates the risk metrics; a rejection or data shortage becomes the matching error. */
     public PortfolioRiskResponse analyzeRisk(RiskAnalysisRequest request) {
+        return postPriced("/portfolio-risk", request, PortfolioRiskResponse.class);
+    }
+
+    /** Fetches prices and compares the portfolios; a rejection or data shortage becomes the matching error. */
+    public PortfolioComparisonResponse compare(ComparisonRequest request) {
+        return postPriced("/portfolio-comparison", request, PortfolioComparisonResponse.class);
+    }
+
+    private <T> T postPriced(String path, Object request, Class<T> type) {
         try {
             byte[] body = json.writeValueAsBytes(request);
-            return riskClient.post().uri("/portfolio-risk").contentType(MediaType.APPLICATION_JSON)
+            return riskClient.post().uri(path).contentType(MediaType.APPLICATION_JSON)
                 .body(body)
                 .exchange((clientRequest, response) -> {
                     int status = response.getStatusCode().value();
                     if (response.getStatusCode().is2xxSuccessful()) {
-                        return response.bodyTo(PortfolioRiskResponse.class);
+                        return response.bodyTo(type);
                     }
                     if (status == HttpStatus.UNPROCESSABLE_ENTITY.value()) {
                         throw new InvalidConditionsException(rejectedFields(response));

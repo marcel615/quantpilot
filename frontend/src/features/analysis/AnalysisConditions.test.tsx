@@ -36,6 +36,7 @@ it('shows the API confirmation and clears it when the inputs change', async () =
 
   const confirmation = await screen.findByRole('region', { name: '확정된 분석 조건' });
   expect(confirmation.textContent).toContain('2021-01-02 ~ 2024-01-02');
+  expect(screen.getByRole('region', { name: '편입 성과 비교' })).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(1);
   const [url, request] = fetch.mock.calls[0];
   expect(url).toBe('/api/analysis/conditions');
@@ -48,6 +49,7 @@ it('shows the API confirmation and clears it when the inputs change', async () =
   await user.type(minimum, '1');
   await user.clear(minimum);
   expect(screen.queryByRole('region', { name: '확정된 분석 조건' })).toBeNull();
+  expect(screen.queryByRole('region', { name: '편입 성과 비교' })).toBeNull();
 });
 
 it('preserves the weight after rejection and handles an invalid response on retry', async () => {

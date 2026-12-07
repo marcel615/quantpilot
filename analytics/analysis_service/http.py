@@ -9,6 +9,8 @@ import json
 from typing import Any, Callable
 
 from conditions.portfolio import ConditionError, InvalidConditions, resolve_conditions
+from portfolio_comparison.scenarios import parse_scenarios
+from portfolio_comparison.service import compare_portfolios
 from portfolio_risk.service import (
     DataSourceUnavailable,
     InsufficientData,
@@ -19,6 +21,7 @@ from portfolio_risk.service import (
 from .demo import synthetic_price_metrics
 
 MAX_BODY_BYTES = 64 * 1024
+POST_PATHS = ("/portfolio-conditions", "/portfolio-risk", "/portfolio-comparison")
 
 
 class AnalysisDemoHandler(BaseHTTPRequestHandler):
@@ -36,7 +39,7 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
         return provider_getter()
 
     def do_POST(self) -> None:
-        if self.path not in ("/portfolio-conditions", "/portfolio-risk"):
+        if self.path not in POST_PATHS:
             self.send_error(HTTPStatus.NOT_FOUND)
             return
 
@@ -47,8 +50,10 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
         try:
             if self.path == "/portfolio-conditions":
                 self.send_json(HTTPStatus.OK, resolve_conditions(payload, today))
-            else:
+            elif self.path == "/portfolio-risk":
                 self.analyze_risk(payload, today)
+            else:
+                self.compare(payload, today)
         except InvalidConditions as invalid:
             self.send_errors(HTTPStatus.UNPROCESSABLE_ENTITY, invalid.errors)
 
@@ -67,10 +72,26 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                     )
                 ]
             )
-        try:
-            result = analyze_portfolio(
+        self.send_priced(
+            lambda: analyze_portfolio(
                 conditions, sectors, self.price_reader(), new_york_today()
             )
+        )
+
+    def compare(self, payload: object, today: date) -> None:
+        request = payload if isinstance(payload, dict) else {}
+        conditions = resolve_conditions(request, today)
+        scenarios = parse_scenarios(request.get("scenarios"), conditions)
+        self.send_priced(
+            lambda: compare_portfolios(
+                conditions, scenarios, self.price_reader(), new_york_today()
+            )
+        )
+
+    def send_priced(self, compute: Callable[[], dict[str, Any]]) -> None:
+        """Answer with a calculation that reads prices: 409 for missing prices, 503 without the provider."""
+        try:
+            result = compute()
         except InsufficientData as shortage:
             self.send_errors(HTTPStatus.CONFLICT, shortage.errors)
         except DataSourceUnavailable:

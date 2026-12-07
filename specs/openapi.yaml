@@ -168,6 +168,49 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
         '503': {$ref: '#/components/responses/CatalogUnavailable'}
+  /api/analysis/comparison:
+    post:
+      summary: 포트폴리오 편입 성과 비교
+      description: |
+        확정한 기존 조합과 비교 조합(비중 조정안, 가상 현금 편입, 후보 자산 편입, 사용자 지정)을 같은 거래일에서 계산해
+        누적 수익률·연환산 변동성·최대 낙폭과 기존 조합 대비 차이(%p)를 반환한다. 종목 지원 여부는 Spring Boot가,
+        조건·시나리오 규칙과 계산은 Python Analytics가 맡는다. 비중은 `/api/analysis/risk`와 같이 `MANUAL` 값으로 보낸다.
+        기존 조합과 모든 비교 조합의 종목이 요청 기간의 모든 완료 거래일에 가격이 있어야 하며 보간하거나 기간을 줄이지 않는다.
+        Alpaca에서 시세를 읽으므로 응답에 수십 초가 걸릴 수 있다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PortfolioComparisonRequest'}
+      responses:
+        '200':
+          description: 기존 조합과 비교 조합의 성과.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioComparisonReport'}
+        '400':
+          description: |
+            조건 또는 비교 조합 오류(`ANALYSIS_INVALID_CONDITIONS`)와 읽을 수 없는 본문(`REQUEST_BODY_UNREADABLE`).
+            비교 조합의 오류 필드는 `scenarios[i].cashPercent`, `scenarios[i].candidates[j].symbol`, `scenarios[i].allocations[j].weightPercent`처럼 위치를 가리킨다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: |
+            가격 데이터 부족(`ANALYSIS_INSUFFICIENT_DATA`). 완료된 거래일이 21일 미만(`period`)이거나 일부 종목·거래일의 가격이 없다.
+            `symbols[i]`는 기존 조합 종목, `scenarios[i].candidates[j].symbol`·`scenarios[i].allocations[j].symbol`은 비교 조합 종목의 누락이다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '502':
+          description: |
+            시세 공급원을 사용할 수 없음(`ANALYSIS_DATA_SOURCE_UNAVAILABLE`), Analytics를 사용할 수 없거나 완전하지 않은 응답.
+            `code`는 `ANALYSIS_DATA_SOURCE_UNAVAILABLE`, `ANALYSIS_UNAVAILABLE`, `ANALYSIS_INCOMPLETE_RESULT`, `ANALYSIS_UNREADABLE_REJECTION` 중 하나다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503': {$ref: '#/components/responses/CatalogUnavailable'}
 components:
   responses:
     CatalogUnavailable:
@@ -330,6 +373,134 @@ components:
               items: {$ref: '#/components/schemas/SectorWeight'}
             largestSector: {$ref: '#/components/schemas/SectorWeight'}
             herfindahlIndex: {type: number, description: 업종 비중 제곱합. 1에 가까울수록 집중}
+    PortfolioComparisonRequest:
+      description: |
+        `AnalysisConditions`와 같은 조건에 비교 조합을 더한 본문. 기존 조합과 모든 비교 조합의 종목은 합쳐서 50개 이하다.
+      allOf:
+        - $ref: '#/components/schemas/AnalysisConditions'
+        - type: object
+          required: [scenarios]
+          properties:
+            scenarios:
+              type: array
+              minItems: 1
+              maxItems: 5
+              items: {$ref: '#/components/schemas/ComparisonScenario'}
+    ComparisonScenario:
+      type: object
+      description: |
+        유형에 맞는 입력 항목 하나만 보낸다. 다른 유형의 항목을 함께 보내면 거부한다.
+        `CASH`는 `cashPercent`, `CANDIDATE`는 `candidates`, `WEIGHT_ADJUSTMENT`와 `CUSTOM`은 `allocations`를 사용한다.
+      required: [name, type]
+      properties:
+        name:
+          type: string
+          description: 비교 조합 이름. 공백을 제외하고 1자 이상 40자 이하이며 서로 달라야 한다.
+          minLength: 1
+          maxLength: 40
+        type:
+          type: string
+          enum: [WEIGHT_ADJUSTMENT, CASH, CANDIDATE, CUSTOM]
+        cashPercent:
+          type: number
+          description: CASH의 현금 비중(%). 0 초과 100 미만, 소수 둘째 자리까지. 기존 비중에 (100 − 현금)/100을 곱해 유지한다.
+        candidates:
+          type: array
+          description: CANDIDATE의 후보. 기존 조합에 없는 서로 다른 종목 1~5개이며 각 비중은 0 초과, 합계는 100 미만이다. 기존 비중에 (100 − 합계)/100을 곱해 유지한다.
+          minItems: 1
+          maxItems: 5
+          items: {$ref: '#/components/schemas/Allocation'}
+        allocations:
+          type: array
+          description: |
+            WEIGHT_ADJUSTMENT는 기존 조합과 같은 종목을 같은 순서로, CUSTOM은 서로 다른 지원 종목을 입력한다.
+            각 값은 0 초과 100 이하, 소수 둘째 자리까지이며 합계는 정확히 100이다.
+          items: {$ref: '#/components/schemas/Allocation'}
+    ComparisonPosition:
+      type: object
+      required: [symbol, kind, weightPercent]
+      properties:
+        symbol: {type: string, nullable: true, description: 가상 현금이면 null}
+        kind: {type: string, enum: [ASSET, CASH]}
+        weightPercent: {type: number}
+    ComparisonMetrics:
+      type: object
+      description: 소수(0.1은 10%). 현금의 수익률은 0이고 비용은 반영하지 않는다.
+      required: [cumulativeReturn, annualizedVolatility, maxDrawdown]
+      properties:
+        cumulativeReturn: {type: number}
+        annualizedVolatility: {type: number, description: 일간 수익률의 표본 표준편차 × √252}
+        maxDrawdown: {$ref: '#/components/schemas/Drawdown'}
+    ComparisonDifference:
+      type: object
+      description: (비교 대상 − 기준) × 100. 단위는 %p다. `maxDrawdownPoints`가 양수이면 낙폭이 더 크다.
+      required: [cumulativeReturnPoints, annualizedVolatilityPoints, maxDrawdownPoints]
+      properties:
+        cumulativeReturnPoints: {type: number}
+        annualizedVolatilityPoints: {type: number}
+        maxDrawdownPoints: {type: number}
+    ComparisonPortfolio:
+      type: object
+      required: [positions, metrics]
+      properties:
+        positions:
+          type: array
+          items: {$ref: '#/components/schemas/ComparisonPosition'}
+        metrics: {$ref: '#/components/schemas/ComparisonMetrics'}
+    ComparisonScenarioResult:
+      type: object
+      required: [name, type, positions, metrics, versusBase, matchedCash, versusMatchedCash]
+      properties:
+        name: {type: string}
+        type: {type: string, enum: [WEIGHT_ADJUSTMENT, CASH, CANDIDATE, CUSTOM]}
+        positions:
+          type: array
+          items: {$ref: '#/components/schemas/ComparisonPosition'}
+        metrics: {$ref: '#/components/schemas/ComparisonMetrics'}
+        versusBase:
+          description: 기존 조합 대비 차이
+          allOf: [{$ref: '#/components/schemas/ComparisonDifference'}]
+        matchedCash:
+          type: object
+          nullable: true
+          description: CANDIDATE만 제공한다. 후보 비중의 합계와 같은 비중을 현금으로 한 조합.
+          required: [cashPercent, positions, metrics, versusBase]
+          properties:
+            cashPercent: {type: number}
+            positions:
+              type: array
+              items: {$ref: '#/components/schemas/ComparisonPosition'}
+            metrics: {$ref: '#/components/schemas/ComparisonMetrics'}
+            versusBase:
+              description: 위험 자산 비중 감소 효과(같은 비중의 현금 − 기존 조합)
+              allOf: [{$ref: '#/components/schemas/ComparisonDifference'}]
+        versusMatchedCash:
+          description: CANDIDATE만 제공한다. 신규 자산의 추가 효과(후보 편입 − 같은 비중의 현금). `matchedCash.versusBase`와 더하면 `versusBase`와 같다.
+          type: object
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/ComparisonDifference'}]
+    PortfolioComparisonReport:
+      type: object
+      description: |
+        완료된 거래일의 분할조정 종가(배당 제외)와 일별 목표 비중 유지 가정으로 계산한 기존 조합과 비교 조합의 성과.
+        모든 조합이 같은 거래일을 사용한다.
+      required: [conditions, dataPeriod, base, scenarios]
+      properties:
+        conditions: {$ref: '#/components/schemas/ConfirmedAnalysisConditions'}
+        dataPeriod:
+          type: object
+          description: 실제 계산에 쓴 기간. 종료일은 뉴욕 기준 마지막 완료 거래일 이전으로 줄 수 있다.
+          required: [startDate, endDate, tradingDays, returnDays]
+          properties:
+            startDate: {type: string, format: date}
+            endDate: {type: string, format: date}
+            tradingDays: {type: integer}
+            returnDays: {type: integer, description: tradingDays - 1}
+        base: {$ref: '#/components/schemas/ComparisonPortfolio'}
+        scenarios:
+          type: array
+          description: 요청한 순서와 같다.
+          items: {$ref: '#/components/schemas/ComparisonScenarioResult'}
     Drawdown:
       type: object
       required: [value, peakDate, troughDate]

@@ -385,3 +385,61 @@ dd {
 .risk-analysis tbody th,
 .risk-holdings th:nth-child(3),
 .risk-holdings td:nth-child(3) { text-align: left; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.comparison-inputs {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scenario {
+  display: grid;
+  gap: .5rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+}
+
+.scenario label { display: grid; gap: .25rem; }
+
+.scenario-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem 1rem;
+}
+
+.scenario-rows { display: grid; gap: .5rem; }
+
+.scenario-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem 1rem;
+}
+
+.scenario-symbol { font-weight: 600; }
+
+.comparison .composition {
+  max-width: 18rem;
+  text-align: left;
+  white-space: normal;
+}
+
+.comparison tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--surface, #fff);
+}

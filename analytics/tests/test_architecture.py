@@ -7,12 +7,24 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCIES = {
-    "analysis_service": {"analysis_service", "conditions", "downside", "portfolio_risk"},
+    "analysis_service": {
+        "analysis_service",
+        "conditions",
+        "downside",
+        "portfolio_comparison",
+        "portfolio_risk",
+    },
     "conditions": {"conditions"},
     "market_data": {"market_data"},
     "forecast": {"forecast", "market_data"},
     "downside": {"downside", "market_data"},
     "portfolio_risk": {"portfolio_risk", "market_data", "conditions"},
+    "portfolio_comparison": {
+        "portfolio_comparison",
+        "portfolio_risk",
+        "market_data",
+        "conditions",
+    },
 }
 
 

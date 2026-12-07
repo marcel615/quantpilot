@@ -12,6 +12,7 @@ import {
   type RiskTarget,
   type WeightMode,
 } from './conditionsModel';
+import { PortfolioComparison } from './PortfolioComparison';
 import { RiskAnalysis } from './RiskAnalysis';
 import { useConditionSubmission } from './useConditionSubmission';
 
@@ -232,6 +233,7 @@ export function AnalysisConditions({
         {current?.status === 'confirmed' && <Confirmation confirmed={current.confirmed} />}
       </div>
       {current?.status === 'confirmed' && <RiskAnalysis confirmed={current.confirmed} />}
+      {current?.status === 'confirmed' && <PortfolioComparison confirmed={current.confirmed} />}
     </form>
   );
 }

@@ -84,6 +84,17 @@ def equal_weights(count: int) -> list[Decimal]:
     ]
 
 
+def parse_percent(
+    value: object, field: str, errors: list[ConditionError], allow_zero: bool = False
+) -> Decimal | None:
+    """A weight in percent (at most two decimals), or None after recording why it is not one."""
+    return _percent(value, field, errors, allow_zero)
+
+
+def is_symbol(value: object) -> bool:
+    return isinstance(value, str) and _SYMBOL.fullmatch(value) is not None
+
+
 def _symbols(value: object, errors: list[ConditionError]) -> list[str]:
     if not isinstance(value, list) or not value:
         errors.append(
