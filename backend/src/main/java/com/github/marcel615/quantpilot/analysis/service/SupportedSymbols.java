@@ -16,6 +16,11 @@ class SupportedSymbols {
     private final MarketCatalog catalog;
 
     List<FieldError> unsupported(List<String> symbols) {
+        return unsupported("symbols", symbols);
+    }
+
+    /** The unsupported symbols of the request field `field`, as one error naming a few of them. */
+    List<FieldError> unsupported(String field, List<String> symbols) {
         if (symbols == null || symbols.isEmpty()) {
             return List.of();
         }
@@ -27,7 +32,7 @@ class SupportedSymbols {
         if (unsupported.isEmpty()) {
             return List.of();
         }
-        return List.of(new FieldError("symbols", "지원하지 않는 종목입니다: " + String.join(", ", unsupported)));
+        return List.of(new FieldError(field, "지원하지 않는 종목입니다: " + String.join(", ", unsupported)));
     }
 
     private static String shorten(String symbol) {

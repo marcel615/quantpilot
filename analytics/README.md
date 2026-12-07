@@ -34,6 +34,32 @@ python -m portfolio_risk --symbols NVDA SPY GLD --weights 50 30 20 --sectors NVD
 
 `--weights`를 생략하면 동일 비중이다. 조건 위반은 종료 코드 2, 가격 부족과 공급원 오류는 종료 코드 1이며 JSON 결과 또는 오류 목록을 출력한다. 뉴욕 기준 오늘의 진행 중 세션은 쓰지 않아 종료일이 오늘 이후이면 전날까지의 완료 거래일로 계산한다. 계산 규칙은 [분석 명세](../specs/analytics-spec.md#포트폴리오-위험-분석)를 따른다.
 
+## 포트폴리오 편입 성과 비교
+
+React 화면의 **비교 조합** 결과와 같은 계산을 터미널에서 확인한다. 확정된 조건과 비교 조합을 담은 JSON 파일이 필요하며 Alpaca 자격 증명은 위 수집 절차와 같다.
+
+```text
+python -m portfolio_comparison --request 요청.json
+```
+
+`요청.json`은 `POST /portfolio-comparison`의 본문과 같다. 위험 분석 조건(`symbols`, `period`, `riskTarget`, `weights`)에 `scenarios`를 더한다.
+
+```json
+{
+  "symbols": ["NVDA", "SPY"],
+  "period": {"startDate": "2025-12-01", "endDate": "2026-11-30"},
+  "riskTarget": "MAX_DRAWDOWN",
+  "weights": {"mode": "MANUAL", "allocations": [
+    {"symbol": "NVDA", "weightPercent": 60}, {"symbol": "SPY", "weightPercent": 40}]},
+  "scenarios": [
+    {"name": "현금 20%", "type": "CASH", "cashPercent": 20},
+    {"name": "GLD 10% 편입", "type": "CANDIDATE", "candidates": [{"symbol": "GLD", "weightPercent": 10}]}
+  ]
+}
+```
+
+조건 위반은 종료 코드 2, 가격 부족과 공급원 오류는 종료 코드 1이며 JSON 결과 또는 오류 내용을 출력한다. 모든 조합이 같은 거래일을 쓰고, 일별로 목표 비중을 유지하며 현금 수익률은 0이다. 계산 규칙은 [분석 명세](../specs/analytics-spec.md#포트폴리오-편입-성과-비교)를 따른다.
+
 ## 로컬 품질 검사
 
 Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데이터가 없으면 위의 `tzdata` 안내를 따른다.
@@ -41,13 +67,13 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 ```text
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py
+python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison
 python -m mypy
 python -m unittest discover -s tests -v
 python -m unittest discover -s verification -v
 ```
 
-Ruff 린트는 프로젝트의 Python 파일 전체를 확인합니다. 포맷과 엄격한 타입 검사는 HTTP 진입점, 분석 조건, 포트폴리오 위험 계산 및 CLI 공용 검증 코드에 적용합니다. 구조 테스트는 계산·수집 패키지의 역방향 의존과 CLI 진입점으로의 import를 검사합니다. 동적 import는 이 검사 범위 밖입니다.
+Ruff 린트는 프로젝트의 Python 파일 전체를 확인합니다. 포맷과 엄격한 타입 검사는 HTTP 진입점, 분석 조건, 포트폴리오 위험·편입 성과 비교 계산 및 CLI 공용 검증 코드에 적용합니다. 구조 테스트는 계산·수집 패키지의 역방향 의존과 CLI 진입점으로의 import를 검사합니다. 동적 import는 이 검사 범위 밖입니다.
 
 합성 데이터로 페이지 처리·정제·재실행, 입력과 거래일의 무결성, 산출물 보존을 검증한다. 학습·검증·평가 구간 분리와 기준일 이후 유효한 가격·거래량을 바꿔도 과거 예측이 유지되는지 검사한다. 이 검사에는 네트워크나 계정이 필요하지 않다.
 
