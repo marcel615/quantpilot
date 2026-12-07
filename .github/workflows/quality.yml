@@ -1,0 +1,99 @@
+name: QuantPilot quality
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Spring build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            backend/*.gradle
+            backend/gradle/wrapper/gradle-wrapper.properties
+      - name: Require Docker for PostgreSQL tests
+        run: docker info --format '{{.ServerVersion}}'
+      - run: ./gradlew build jacocoTestReport --no-daemon
+
+  frontend:
+    name: React build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+
+  analytics:
+    name: Python analysis and CLI tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: analytics
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: analytics/requirements*.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m ruff check .
+      - run: python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py
+      - run: python -m mypy
+      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -s verification -v
+
+  required:
+    name: QuantPilot required CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    needs: [backend, frontend, analytics]
+    if: ${{ always() }}
+    steps:
+      - name: Require all three checks to succeed
+        env:
+          BACKEND: ${{ needs.backend.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          ANALYTICS: ${{ needs.analytics.result }}
+        run: |
+          printf 'Spring: %s\nReact: %s\nPython: %s\n' "$BACKEND" "$FRONTEND" "$ANALYTICS"
+          test "$BACKEND" = success && test "$FRONTEND" = success && test "$ANALYTICS" = success

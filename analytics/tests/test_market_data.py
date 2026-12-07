@@ -9,7 +9,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
-from market_data.__main__ import check_sample, main
+from market_data.__main__ import main
+from market_data.sample import check_sample
 from market_data.alpaca import Alpaca, BARS_URL, CALENDAR_URL, DataError
 from market_data.pipeline import HEADER, Query, Result, collect, price_return, publish
 

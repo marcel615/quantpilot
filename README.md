@@ -34,7 +34,7 @@ docker compose down
 
 ### 호스트에서 구성 요소별 실행
 
-Python 3.12, JDK 17, Node.js 22.12 이상이 필요합니다. 첫 백엔드 실행 시 Gradle Wrapper가 Gradle 배포본과 빌드 의존성을 내려받습니다. 저장소 루트에서 각 구성 요소를 별도 터미널에서 실행합니다.
+Python 3.12, JDK 17, Node.js 20.19 이상인 20.x, 22.13 이상인 22.x 또는 24 이상이 필요합니다. 첫 백엔드 실행 시 Gradle Wrapper가 Gradle 배포본과 빌드 의존성을 내려받습니다. 저장소 루트에서 각 구성 요소를 별도 터미널에서 실행합니다.
 
 | 구성 요소 | 설치 및 실행 | 주소 |
 |---|---|---|
@@ -47,6 +47,16 @@ Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 �
 분석 조건은 `#/analysis?symbol=NVDA&symbol=SPY`처럼 종목을 선택한 뒤 **분석 조건** 영역에서 기간·줄이고 싶은 위험·비중을 입력하고 **분석 조건 확인**을 선택합니다. React의 요청은 Spring Boot의 `POST /api/analysis/conditions`를 거쳐 Python Analytics의 `POST /portfolio-conditions`로 전달되며, 확정된 조건 또는 필드별 오류가 표시됩니다. 종목 목록은 외부 공급원에서 불러오므로 인터넷 연결이 필요합니다. 규칙은 [OpenAPI](specs/openapi.yaml)와 [분석 명세](specs/analytics-spec.md#포트폴리오-분석-조건)를 따릅니다.
 
 백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 타입 검사는 `frontend/`에서 `npm run typecheck`로 실행합니다. `npm run build`는 타입 검사와 Vite 프로덕션 빌드를 순서대로 실행합니다.
+
+### PR 품질 검사
+
+GitHub Actions의 `QuantPilot required CI`는 Spring, React, Python 작업이 모두 성공했을 때 통과합니다. 로컬에서도 같은 명령을 실행합니다.
+
+| 구성 요소 | 작업 위치 | 검사 |
+|---|---|---|
+| Spring | `backend/` | `./gradlew build jacocoTestReport` 또는 Windows의 `.\gradlew.bat build jacocoTestReport`. Checkstyle, 컴파일, 테스트를 실행하고 `build/reports/jacoco/test/html/`에 커버리지 보고서를 생성합니다. PostgreSQL 테스트는 Docker 엔진이 필요합니다. |
+| React | `frontend/` | `npm ci` 후 `npm run lint`, `npm run format:check`, `npm test`, `npm run build`. `npm run format`으로 TypeScript 소스를 정리할 수 있습니다. |
+| Python | `analytics/` | [Analytics 로컬 품질 검사](analytics/README.md#로컬-품질-검사)의 Ruff, mypy, 단위·CLI 테스트를 실행합니다. |
 
 ### PostgreSQL 개발 환경
 

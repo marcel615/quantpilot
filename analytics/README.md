@@ -30,11 +30,14 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 
 ```text
 python -m pip install -r requirements-dev.txt
-python -m ruff check market_data forecast downside tests verification
+python -m ruff check .
+python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py
+python -m mypy
 python -m unittest discover -s tests -v
+python -m unittest discover -s verification -v
 ```
 
-Ruff는 문법·정의되지 않은 이름·사용하지 않는 import 등 기본 오류를 검사한다. unittest는 `market_data`가 실험 패키지에 의존하거나 `forecast`와 `downside`가 서로 의존하는 정적 import를 검출한다. CLI 진입점으로의 import는 `forecast` CLI의 기존 샘플 확인 호출 한 곳을 허용한다. 동적 import는 이 검사 범위 밖이다.
+Ruff 린트는 프로젝트의 Python 파일 전체를 확인합니다. 포맷과 엄격한 타입 검사는 HTTP 진입점, 분석 조건 및 CLI 공용 검증 코드에 적용합니다. 구조 테스트는 계산·수집 패키지의 역방향 의존과 CLI 진입점으로의 import를 검사합니다. 동적 import는 이 검사 범위 밖입니다.
 
 합성 데이터로 페이지 처리·정제·재실행, 입력과 거래일의 무결성, 산출물 보존을 검증한다. 학습·검증·평가 구간 분리와 기준일 이후 유효한 가격·거래량을 바꿔도 과거 예측이 유지되는지 검사한다. 이 검사에는 네트워크나 계정이 필요하지 않다.
 

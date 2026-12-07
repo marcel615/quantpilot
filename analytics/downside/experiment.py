@@ -1,5 +1,6 @@
 """Screen candidates on past prices and compare fixed allocations out of sample."""
 
+from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -18,7 +19,7 @@ CANDIDATE_WEIGHT = 1 - HOLDING_WEIGHT
 MIN_DOWNSIDE_DAYS = 10
 
 
-def maximum_drawdown(values):
+def maximum_drawdown(values: Sequence[Decimal]) -> float:
     peak = values[0]
     drawdown = Decimal(0)
     for value in values:
@@ -27,7 +28,7 @@ def maximum_drawdown(values):
     return float(drawdown)
 
 
-def price_metrics(prices, days):
+def price_metrics(prices: Mapping[date, Decimal], days: Sequence[date]) -> dict[str, float]:
     values = [prices[day] for day in days]
     return {
         "cumulative_return": float(price_return(values[0], values[-1])),

@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 import json
 import unittest
 
-from analysis_demo import AnalysisDemoHandler
+from analysis_service.http import AnalysisDemoHandler
 from conditions.portfolio import InvalidConditions, equal_weights, resolve_conditions
 
 TODAY = date(2026, 12, 6)

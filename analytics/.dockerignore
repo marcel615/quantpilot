@@ -1,6 +1,8 @@
 **
 !requirements.txt
 !analysis_demo.py
+!analysis_service/
+!analysis_service/*.py
 !downside/
 !downside/*.py
 !market_data/

@@ -1,5 +1,8 @@
 package com.github.marcel615.quantpilot;
 
+import com.github.marcel615.quantpilot.market.client.FinanceDatabaseClient;
+import com.github.marcel615.quantpilot.market.service.MarketCatalog;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -110,13 +113,13 @@ class MarketControllerTest {
 
     @Test
     void handlesProviderFailureAsUnavailable() {
-        var failedCatalog = new MarketCatalog(providerUrl() + "/missing");
+        var failedCatalog = new MarketCatalog(new FinanceDatabaseClient(providerUrl() + "/missing"));
         assertThatThrownBy(failedCatalog::instruments).isInstanceOf(MarketCatalog.Unavailable.class);
     }
 
     @Test
     void rejectsPartialCatalogWhenOneSourceReturnsTheWrongCsvSchema() {
-        var failedCatalog = new MarketCatalog(providerUrl() + "/bad-header");
+        var failedCatalog = new MarketCatalog(new FinanceDatabaseClient(providerUrl() + "/bad-header"));
         assertThatThrownBy(failedCatalog::instruments).isInstanceOf(MarketCatalog.Unavailable.class);
     }
 
