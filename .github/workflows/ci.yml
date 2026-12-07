@@ -35,6 +35,8 @@ jobs:
             backend/gradle/wrapper/gradle-wrapper.properties
       - name: Require Docker for PostgreSQL tests
         run: docker info --format '{{.ServerVersion}}'
+      - name: Verify required-check failure gate
+        run: exit 1
       - run: ./gradlew build jacocoTestReport --no-daemon
 
   frontend:
