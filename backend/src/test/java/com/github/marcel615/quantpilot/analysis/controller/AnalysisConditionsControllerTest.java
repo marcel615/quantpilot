@@ -21,6 +21,8 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -209,6 +211,17 @@ class AnalysisConditionsControllerTest {
                 """, JsonCompareMode.STRICT));
         submit("{\"symbols\":\"NVDA\"}").andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("body"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {200, 422})
+    void preservesExistingBodyErrorForUnreadableAnalyticsJson(int analyticsStatus) throws Exception {
+        reply.set(new Reply(analyticsStatus, "{not json"));
+
+        submit(VALID).andExpect(status().isBadRequest())
+            .andExpect(content().json("""
+                {"errors":[{"field":"body","message":"요청 본문의 형식이 올바르지 않습니다."}]}
+                """, JsonCompareMode.STRICT));
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.github.marcel615.quantpilot.global.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -65,6 +66,10 @@ public class AnalyticsClient {
                     throw new BusinessException(ErrorCode.ANALYTICS_UNAVAILABLE);
                 });
         } catch (RestClientException | JsonProcessingException exception) {
+            // Analysis conditions already expose unreadable upstream JSON as a body error.
+            if (exception.getCause() instanceof HttpMessageNotReadableException unreadable) {
+                throw unreadable;
+            }
             throw new BusinessException(ErrorCode.ANALYTICS_UNAVAILABLE, exception);
         }
     }
