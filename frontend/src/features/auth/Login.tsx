@@ -65,7 +65,7 @@ export default function Login() {
       <section className="panel auth-form">
         <h2>이미 로그인했습니다</h2>
         <p>{auth.user.nickname} 계정으로 로그인한 상태입니다.</p>
-        <Action to="/settings">계정 관리로 이동</Action>
+        <Action to="/settings/account">계정 관리로 이동</Action>
       </section>
     );
   }
@@ -118,6 +118,9 @@ export default function Login() {
       </form>
       <p>
         계정이 없으면 <a href="#/signup">이메일로 회원가입</a>하세요.
+      </p>
+      <p>
+        비밀번호가 기억나지 않으면 <a href="#/password-reset">비밀번호 재설정</a>을 이용하세요.
       </p>
     </section>
   );

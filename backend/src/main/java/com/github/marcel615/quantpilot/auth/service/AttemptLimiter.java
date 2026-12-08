@@ -21,6 +21,8 @@ public class AttemptLimiter {
     public static final String LOGIN_FAILURES_BY_EMAIL = "quantpilot:auth:login-failures:email:";
     public static final String LOGIN_FAILURES_BY_IP = "quantpilot:auth:login-failures:ip:";
     public static final String SIGNUP_CODES_BY_IP = "quantpilot:auth:signup-codes:ip:";
+    public static final String PASSWORD_RESET_CODES_BY_IP = "quantpilot:auth:password-reset-codes:ip:";
+    public static final String PASSWORD_CHANGE_FAILURES_BY_USER = "quantpilot:auth:password-change-failures:user:";
 
     // Incrementing and starting the expiry in one script never leaves a counter without an expiry.
     private static final RedisScript<Long> RECORD = RedisScript.of("""

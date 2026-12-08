@@ -31,6 +31,7 @@ public class SecurityConfig {
     /** Public POST APIs that never use the session, so a forged request gains nothing from the user's cookies. */
     private static final String[] SESSIONLESS_POSTS = {
         "/api/auth/signup/**",
+        "/api/auth/password-reset/**",
         "/api/analysis/conditions",
         "/api/analysis/risk",
         "/api/analysis/comparison"

@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -12,17 +14,24 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** One issued signup code and, once the code is confirmed, the one-time token that authorizes the registration. */
+/**
+ * One issued email code and, once the code is confirmed, the one-time token that authorizes the signup or the
+ * password reset it was issued for.
+ */
 @Getter
 @Entity
-@Table(name = "signup_verifications")
+@Table(name = "email_verifications")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class SignupVerification {
+public class EmailVerification {
     @Id
     private UUID id;
 
     @Column(nullable = false, updatable = false)
     private String email;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false)
+    private VerificationPurpose purpose;
 
     @Column(name = "code_hash", nullable = false, updatable = false)
     private String codeHash;
@@ -45,9 +54,11 @@ public class SignupVerification {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public SignupVerification(String email, String codeHash, Instant now, Duration codeTtl) {
+    public EmailVerification(String email, VerificationPurpose purpose, String codeHash, Instant now,
+        Duration codeTtl) {
         this.id = UUID.randomUUID();
         this.email = email;
+        this.purpose = purpose;
         this.codeHash = codeHash;
         this.codeExpiresAt = now.plus(codeTtl);
         this.createdAt = now;

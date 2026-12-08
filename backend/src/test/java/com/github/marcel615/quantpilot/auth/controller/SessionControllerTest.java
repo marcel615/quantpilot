@@ -99,7 +99,7 @@ class SessionControllerTest {
 
     @BeforeEach
     void resetState() {
-        jdbc.update("delete from quantpilot.signup_verifications");
+        jdbc.update("delete from quantpilot.email_verifications");
         jdbc.update("delete from quantpilot.users");
         redisTemplate.execute((RedisCallback<Void>) SessionControllerTest::flush);
         aliceId = users.save(new User(EMAIL, "앨리스", passwordEncoder.encode(PASSWORD), Instant.now())).getId();

@@ -1,9 +1,9 @@
-// QuantPilot 데이터 모델. 현재는 회원가입(QP-32) 테이블만 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
+// QuantPilot 데이터 모델. 현재는 회원가입(QP-32)과 비밀번호 재설정(QP-34)에 쓰는 테이블만 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
 // 스키마는 PostgreSQL의 `quantpilot` 스키마이며 Flyway 마이그레이션(backend/src/main/resources/db/migration)이 원본이다.
 
 Project quantpilot {
   database_type: 'PostgreSQL'
-  Note: 'QuantPilot 데이터 모델. 회원가입 이메일 인증의 users와 signup_verifications를 정의한다.'
+  Note: 'QuantPilot 데이터 모델. users와 이메일 인증 기록(email_verifications)을 정의한다.'
 }
 
 Table quantpilot.users {
@@ -16,21 +16,22 @@ Table quantpilot.users {
   Note: '가입한 계정. 이메일 유일 제약이 동시 가입의 마지막 방어선이다.'
 }
 
-Table quantpilot.signup_verifications {
+Table quantpilot.email_verifications {
   id uuid [pk]
-  email varchar(254) [not null, note: '정규화한 이메일. users를 참조하지 않는다(가입 전 이메일).']
+  email varchar(254) [not null, note: '정규화한 이메일. users를 참조하지 않는다(가입 전 이메일, 계정이 없는 이메일의 재설정 요청).']
+  purpose varchar(20) [not null, note: "SIGNUP 또는 PASSWORD_RESET. CHECK (purpose IN ('SIGNUP', 'PASSWORD_RESET')). 목적이 다른 기록은 서로 영향을 주지 않는다."]
   code_hash varchar(60) [not null, note: '인증번호의 BCrypt 해시']
   code_expires_at timestamptz [not null]
   failed_attempts integer [not null, default: 0]
-  token_hash varchar(64) [note: '인증 성공 시 발급한 가입 토큰의 SHA-256 해시(hex)']
+  token_hash varchar(64) [note: '인증 성공 시 발급한 일회용 토큰의 SHA-256 해시(hex)']
   token_expires_at timestamptz
-  consumed_at timestamptz [note: '가입에 사용한 시각']
+  consumed_at timestamptz [note: '토큰을 사용한 시각']
   created_at timestamptz [not null]
 
   indexes {
-    (email, created_at) [name: 'ix_signup_verifications_email_created_at', note: 'created_at 내림차순. 최신 발급과 시간당 발급 수 조회']
-    token_hash [unique, name: 'uq_signup_verifications_token_hash', note: 'WHERE token_hash IS NOT NULL']
+    (email, purpose, created_at) [name: 'ix_email_verifications_email_purpose_created_at', note: 'created_at 내림차순. 이메일·목적별 최신 발급과 시간당 발급 수 조회']
+    token_hash [unique, name: 'uq_email_verifications_token_hash', note: 'WHERE token_hash IS NOT NULL']
   }
 
-  Note: '이메일별 인증번호 발급 기록. 가입에 성공하면 해당 이메일의 기록을 삭제하고, 하루가 지난 기록은 다음 발급 때 삭제한다.'
+  Note: '이메일·목적별 인증번호 발급 기록(V3에서 signup_verifications의 이름을 바꾸고 purpose를 추가했다). 가입 또는 재설정에 성공하면 해당 이메일·목적의 기록을 삭제하고, 하루가 지난 기록은 같은 이메일·목적의 다음 발급 때 삭제한다.'
 }

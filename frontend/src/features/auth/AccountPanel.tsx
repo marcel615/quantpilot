@@ -82,6 +82,7 @@ export function AccountPanel() {
         </p>
       )}
       <div className="actions">
+        <Action to="/settings/account">계정 관리</Action>
         <button type="button" disabled={submitting} onClick={() => void end(false)}>
           로그아웃
         </button>

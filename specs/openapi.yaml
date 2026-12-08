@@ -6,9 +6,9 @@ info:
     미국 상장 주식과 ETF 탐색에 필요한 종목 메타데이터를 제공하고, 포트폴리오 분석 조건을 확인하며 확정한 조건의 위험을 분석한다.
     Spring MVC가 처리하는 모든 오류 응답은 `application/json`의 `ErrorResponse`(`code`, `message`, `errors`) 하나로 통일한다. HTTP 상태는 응답 상태로만 제공한다.
 
-    **인증(QP-33):** 로그인은 `SESSION` 쿠키의 서버 세션이다. 공개 API(시장 조회, 분석, 예제, 회원가입, 로그인·로그아웃, CSRF 토큰)를 뺀 모든 `/api/**` 요청은 로그인이 필요하며, 비로그인 요청은 경로의 존재와 관계없이 401 `AUTH_REQUIRED`다.
-    세션을 쓰는 상태 변경 요청(로그인, 로그아웃, 그 밖의 비공개 POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보내야 하며, 없거나 다르면 403 `AUTH_CSRF_INVALID`다.
-    세션을 쓰지 않는 공개 POST(`/api/auth/signup/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`)는 CSRF 토큰 없이 호출한다. 규칙은 [인증 정책](auth-policy.md)을 따른다.
+    **인증(QP-33):** 로그인은 `SESSION` 쿠키의 서버 세션이다. 공개 API(시장 조회, 분석, 예제, 회원가입, 비밀번호 재설정, 로그인·로그아웃, CSRF 토큰)를 뺀 모든 `/api/**` 요청은 로그인이 필요하며, 비로그인 요청은 경로의 존재와 관계없이 401 `AUTH_REQUIRED`다.
+    세션을 쓰는 상태 변경 요청(로그인, 로그아웃, 닉네임·비밀번호 변경, 그 밖의 비공개 POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보내야 하며, 없거나 다르면 403 `AUTH_CSRF_INVALID`다.
+    세션을 쓰지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`)는 CSRF 토큰 없이 호출한다. 규칙은 [인증 정책](auth-policy.md)을 따른다.
 paths:
   /api/market/instruments:
     get:
@@ -316,6 +316,95 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
         '500': {$ref: '#/components/responses/InternalError'}
+  /api/auth/password-reset/verification-codes:
+    post:
+      summary: 비밀번호 재설정 이메일 인증번호 발급
+      description: |
+        이메일을 앞뒤 공백 제거·소문자로 정규화해 6자리 인증번호를 메일로 보낸다. 인증번호 유효 시간·재요청 간격(60초)·시간당 한도(이메일 5회, IP 20회)·확인 실패 한도는
+        회원가입과 같지만 가입용 인증번호와 서로 영향을 주지 않으며 IP 한도도 따로 센다.
+        가입 여부를 드러내지 않도록 가입하지 않은 이메일에도 같은 응답과 같은 제한을 적용하고 메일만 보내지 않는다.
+        메일 발송에 실패하면 발급한 인증번호를 폐기하고 502를 반환한다. Spring `postgres` 프로필에서만 제공한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VerificationCodeRequest'}
+      responses:
+        '200':
+          description: 인증번호를 발급했다(가입한 이메일이면 메일을 보냈다).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationCodeResponse'}
+        '400':
+          description: 입력 오류. `code`는 `REQUEST_INVALID` 또는 `REQUEST_BODY_UNREADABLE`이다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '429':
+          description: 재요청 간격 미달(`AUTH_CODE_RESEND_TOO_SOON`) 또는 이메일·IP의 시간당 발급 한도 초과(`AUTH_CODE_SEND_LIMIT_EXCEEDED`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '502':
+          description: 인증 메일 발송 실패. `code`는 `AUTH_EMAIL_DELIVERY_FAILED`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/auth/password-reset/verification-codes/confirm:
+    post:
+      summary: 비밀번호 재설정 인증번호 확인
+      description: |
+        가장 최근에 발급한 재설정 인증번호만 확인한다. 일치하면 비밀번호 재설정에 한 번 쓸 수 있는 인증 토큰(10분)을 발급한다. 토큰은 해시로만 저장한다.
+        틀린 입력은 인증번호마다 5회까지 허용하며 초과하면 새 인증번호를 받아야 한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VerificationCodeConfirmRequest'}
+      responses:
+        '200':
+          description: 인증을 마쳤다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VerificationTokenResponse'}
+        '400':
+          description: 입력 오류(`REQUEST_INVALID`, `REQUEST_BODY_UNREADABLE`) 또는 인증번호 불일치(`AUTH_CODE_INVALID`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '410':
+          description: 인증번호가 만료되었거나 발급 기록이 없음. `code`는 `AUTH_CODE_EXPIRED`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '429':
+          description: 허용한 실패 횟수 초과. `code`는 `AUTH_CODE_TOO_MANY_ATTEMPTS`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/auth/password-reset:
+    post:
+      summary: 이메일 인증 후 비밀번호 재설정
+      description: |
+        인증 토큰이 해당 이메일의 유효한 미사용 재설정 토큰일 때만 새 비밀번호(BCrypt 해시)로 바꾼다. 가입용 토큰으로는 재설정할 수 없다.
+        성공하면 그 이메일의 재설정 인증 기록과 로그인 실패 횟수를 지우고 **그 사용자의 모든 기기 세션을 끝낸다**. 세션을 발급하지 않으므로 새 비밀번호로 다시 `/api/auth/login`한다.
+        새 비밀번호가 규칙을 어기면 토큰을 쓰지 않고 400으로 거절한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PasswordResetRequest'}
+      responses:
+        '204':
+          description: 비밀번호를 바꾸고 모든 세션을 끝냈다.
+        '400':
+          description: 입력 오류(`REQUEST_INVALID`, `REQUEST_BODY_UNREADABLE`) 또는 인증 토큰이 없거나 만료·사용됨(`AUTH_VERIFICATION_REQUIRED`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /api/auth/csrf:
     get:
       summary: CSRF 토큰 발급
@@ -399,6 +488,64 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CurrentUserResponse'}
         '401': {$ref: '#/components/responses/AuthenticationRequired'}
+    patch:
+      summary: 닉네임 변경
+      description: 현재 세션 사용자의 닉네임만 바꾸며 다른 사용자는 지정할 수 없다. 세션의 계정이 더 이상 없으면 세션을 끝내고 401을 반환한다. Spring `postgres` 프로필에서만 제공한다.
+      security:
+        - session: []
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateNicknameRequest'}
+      responses:
+        '200':
+          description: 바뀐 사용자 정보
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CurrentUserResponse'}
+        '400':
+          description: 입력 오류. `code`는 `REQUEST_INVALID` 또는 `REQUEST_BODY_UNREADABLE`이며 `errors`에 필드별 사유를 담는다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/CsrfInvalid'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/auth/me/password:
+    put:
+      summary: 비밀번호 변경
+      description: |
+        현재 비밀번호를 확인한 뒤 새 비밀번호(BCrypt 해시)로 바꾼다. 새 비밀번호는 가입 규칙을 따르며 현재 비밀번호와 달라야 한다(`newPassword` 필드 오류).
+        현재 비밀번호가 틀리면 400 `AUTH_CURRENT_PASSWORD_INVALID`이고, 같은 계정이 15분 안에 5번 틀리면 이후에는 맞아도 429 `AUTH_PASSWORD_CHANGE_TOO_MANY_ATTEMPTS`로 거절한다(성공하면 횟수를 지운다).
+        성공하면 **이 요청의 세션은 새 세션 ID로 유지하고 같은 사용자의 다른 모든 기기 세션을 끝낸다**. Spring `postgres` 프로필에서만 제공한다.
+      security:
+        - session: []
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangePasswordRequest'}
+      responses:
+        '204':
+          description: 비밀번호를 바꾸고 다른 기기 세션을 끝냈다.
+        '400':
+          description: 입력 오류(`REQUEST_INVALID`, `REQUEST_BODY_UNREADABLE`) 또는 현재 비밀번호 불일치(`AUTH_CURRENT_PASSWORD_INVALID`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/CsrfInvalid'}
+        '429':
+          description: 현재 비밀번호 확인 실패 한도 초과. `code`는 `AUTH_PASSWORD_CHANGE_TOO_MANY_ATTEMPTS`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
 components:
   securitySchemes:
     session:
@@ -823,6 +970,36 @@ components:
           format: password
           description: 8~64자이며 영문자와 숫자를 각각 포함한다. UTF-8로 72바이트를 넘을 수 없다.
         verificationToken: {type: string, maxLength: 64}
+    PasswordResetRequest:
+      type: object
+      required: [email, verificationToken, newPassword]
+      properties:
+        email: {type: string, maxLength: 254}
+        verificationToken: {type: string, maxLength: 64}
+        newPassword:
+          type: string
+          format: password
+          description: 8~64자이며 영문자와 숫자를 각각 포함한다. UTF-8로 72바이트를 넘을 수 없다.
+    UpdateNicknameRequest:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
+          description: 앞뒤 공백 없는 2~20자. 제어 문자는 허용하지 않는다.
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          format: password
+          maxLength: 64
+          description: UTF-8로 72바이트를 넘을 수 없다.
+        newPassword:
+          type: string
+          format: password
+          description: 8~64자이며 영문자와 숫자를 각각 포함한다. UTF-8로 72바이트를 넘을 수 없다. 현재 비밀번호와 달라야 한다.
     SignUpResponse:
       type: object
       required: [id, email, nickname]

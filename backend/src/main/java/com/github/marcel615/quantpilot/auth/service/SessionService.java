@@ -2,6 +2,7 @@ package com.github.marcel615.quantpilot.auth.service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import com.github.marcel615.quantpilot.auth.config.LoginProperties;
 import com.github.marcel615.quantpilot.global.security.AuthenticatedUser;
@@ -93,11 +94,37 @@ public class SessionService {
 
     /** Ends every session of the user, the current one included. */
     public void endAll(AuthenticatedUser user, HttpServletRequest request, HttpServletResponse response) {
+        endOthers(user, request);
+        endCurrent(request, response);
+    }
+
+    /** Ends the sessions of the user on every other device; the session of this request stays. */
+    public void endOthers(AuthenticatedUser user, HttpServletRequest request) {
         String currentId = Optional.ofNullable(request.getSession(false)).map(HttpSession::getId).orElse(null);
         // The current session is invalidated through the request so that the session filter does not save it again.
         sessions.findByPrincipalName(user.getName()).keySet().stream()
             .filter(id -> !id.equals(currentId))
             .forEach(sessions::deleteById);
-        endCurrent(request, response);
+    }
+
+    /**
+     * Gives the session of this request a new id and ends the sessions on every other device, after the user proved
+     * their identity again by the current password.
+     */
+    public void rotateAndEndOthers(AuthenticatedUser user, HttpServletRequest request) {
+        // The new id exists only in memory until the response is committed, so the others are found by the stored id.
+        endOthers(user, request);
+        HttpSession session = request.getSession();
+        request.changeSessionId();
+        // The new id is written as a new cookie; a kept login must keep its cookie lifetime instead of becoming a
+        // browser-session cookie that is lost when the browser closes.
+        if (session.getMaxInactiveInterval() == properties.rememberMeDuration().toSeconds()) {
+            request.setAttribute(RememberMeCookieSerializer.REMEMBER_ME_ATTRIBUTE, Boolean.TRUE);
+        }
+    }
+
+    /** Ends every session of the user, e.g. after a password reset by someone who is not signed in. */
+    public void endEvery(UUID userId) {
+        sessions.findByPrincipalName(userId.toString()).keySet().forEach(sessions::deleteById);
     }
 }

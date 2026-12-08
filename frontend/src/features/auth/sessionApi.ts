@@ -1,6 +1,6 @@
 import { csrfHeaders } from '../../shared/csrf';
 import { isRecord, isString } from '../../shared/json';
-import { post, type ApiOutcome } from './signUpApi';
+import { post, type ApiOutcome } from './apiClient';
 
 export type CurrentUser = { id: string; email: string; nickname: string };
 

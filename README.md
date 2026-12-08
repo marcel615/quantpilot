@@ -115,3 +115,9 @@ node scripts/run-local-postgres.mjs
 Spring Boot와 React를 실행한 뒤 시장·종목 메뉴에서 종목명·티커를 검색할 수 있습니다. 종목 상세 또는 분석 화면에서 분석 대상을 선택할 수 있습니다. 검색은 [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase)의 미국 거래소 주식·ETF 메타데이터를 사용합니다. 서버가 최초 요청 때 동일 커밋의 파일을 함께 읽어 메모리에 보관합니다. 공급원 연결 실패는 화면에 안내하며 잠시 후 다시 시도할 수 있습니다. 분류 미제공 종목은 전체 검색 결과에 표시합니다. 데이터 출처는 [FinanceDatabase MIT 라이선스](https://github.com/JerBouma/FinanceDatabase/blob/ddb8432236b4ca145cefd505e44fb748eefd58b5/LICENSE)와 [고정 스냅샷](https://github.com/JerBouma/FinanceDatabase/tree/ddb8432236b4ca145cefd505e44fb748eefd58b5/database)에서 확인할 수 있습니다.
 
 공개 가격·등락률·거래량·지수는 TradingView 공식 위젯으로 표시합니다. 지수는 나스닥 100, 나스닥 종합, NYSE 종합, VIX를 표시합니다. 데이터는 종목에 따라 지연되며 무료 위젯의 지원 범위를 따릅니다. 기존 Alpaca 설정은 내부 Analytics 실행에 사용합니다.
+
+### 계정 관리와 비밀번호 재설정
+
+로그인한 뒤 **설정**의 **계정 관리**(`#/settings/account`)에서 닉네임을 바꾸고 현재 비밀번호를 확인한 뒤 비밀번호를 바꿉니다. 비밀번호를 바꾸면 이 기기를 뺀 다른 기기는 로그아웃됩니다.
+
+비밀번호를 잊었으면 로그인 화면의 **비밀번호 재설정**(`#/password-reset`)에서 가입한 이메일로 인증번호를 받아 새 비밀번호를 정합니다. 재설정하면 모든 기기에서 로그아웃되므로 새 비밀번호로 다시 로그인합니다. 로컬에서는 인증 메일을 Mailpit(`http://127.0.0.1:8025`)에서 확인하며, 인증번호 유효 시간·횟수 제한과 발신 주소 설정은 회원가입과 같습니다. 정책과 오류는 [인증 정책](specs/auth-policy.md#내-정보와-비밀번호)과 [OpenAPI](specs/openapi.yaml)를 따릅니다.

@@ -38,4 +38,12 @@ public class User {
         this.passwordHash = passwordHash;
         this.createdAt = createdAt;
     }
+
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
 }
