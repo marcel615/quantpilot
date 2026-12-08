@@ -34,15 +34,24 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({ status: 'checking' });
   const [check, setCheck] = useState(0);
+  // A login or logout on this screen is newer than any check already on its way, so such a check is ignored.
+  const generation = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    const started = generation.current;
+    // A check that cannot reach the server only reports it while nothing is known yet, so a passing outage on a
+    // later check does not hide the state the user already sees.
+    const failed = () =>
+      setAuth((current) => (current.status === 'checking' ? { status: 'unavailable' } : current));
     fetchCurrentUser(controller.signal)
       .then((result) => {
-        setAuth(result.status === 'failed' ? { status: 'unavailable' } : result);
+        if (generation.current !== started) return;
+        if (result.status === 'failed') failed();
+        else setAuth(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setAuth({ status: 'unavailable' });
+        if (!controller.signal.aborted && generation.current === started) failed();
       });
     return () => controller.abort();
   }, [check]);
@@ -57,8 +66,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [revalidate]);
 
-  const signedIn = useCallback((user: CurrentUser) => setAuth({ status: 'signedIn', user }), []);
-  const signedOut = useCallback(() => setAuth({ status: 'signedOut' }), []);
+  const signedIn = useCallback((user: CurrentUser) => {
+    generation.current += 1;
+    setAuth({ status: 'signedIn', user });
+  }, []);
+  const signedOut = useCallback(() => {
+    generation.current += 1;
+    setAuth({ status: 'signedOut' });
+  }, []);
   const refresh = useCallback(() => {
     setAuth({ status: 'checking' });
     revalidate();

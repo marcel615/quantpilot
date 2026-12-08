@@ -200,3 +200,47 @@ it('checks again when the login screen opens, so a session ended on another devi
   expect(await screen.findByLabelText('이메일')).toBeTruthy();
   expect(callOf(fetchMock, 1).path).toBe('/api/auth/me');
 });
+
+function tabShown() {
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
+it('ignores a login check that was already on its way when the user logged out', async () => {
+  let answerCheck: (response: Response) => void = () => {};
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockReturnValueOnce(new Promise<Response>((resolve) => (answerCheck = resolve)))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderWithAuth(<AccountPanel />);
+  const logoutButton = await screen.findByRole('button', { name: '로그아웃' });
+
+  tabShown();
+  await user.click(logoutButton);
+  expect((await screen.findByRole('status')).textContent).toBe('로그아웃했습니다.');
+  answerCheck(Response.json(alice));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(screen.getByRole('link', { name: '로그인' })).toBeTruthy();
+  expect(callOf(fetchMock, 1).path).toBe('/api/auth/me');
+  expect(callOf(fetchMock, 2).path).toBe('/api/auth/logout');
+});
+
+it('keeps the signed-in state when a later check cannot reach the server', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }));
+  vi.stubGlobal('fetch', fetchMock);
+  renderWithAuth(<AccountPanel />);
+  await screen.findByRole('button', { name: '로그아웃' });
+
+  tabShown();
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(screen.getByRole('button', { name: '로그아웃' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});

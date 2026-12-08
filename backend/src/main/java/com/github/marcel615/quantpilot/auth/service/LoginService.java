@@ -42,8 +42,11 @@ public class LoginService {
         String email = SignUpService.normalize(request.email());
         String emailKey = AttemptLimiter.LOGIN_FAILURES_BY_EMAIL + email;
         String addressKey = AttemptLimiter.LOGIN_FAILURES_BY_IP + clientIp;
-        if (limiter.reached(emailKey, properties.maxFailuresPerEmail())
-            || limiter.reached(addressKey, properties.maxFailuresPerIp())) {
+        // Each attempt is counted as a failure before the password is checked, so concurrent attempts cannot all pass
+        // the limit while the slow hash comparison runs; a successful attempt gives its count back.
+        long emailFailures = limiter.record(emailKey, properties.failureWindow());
+        long addressFailures = limiter.record(addressKey, properties.failureWindow());
+        if (emailFailures > properties.maxFailuresPerEmail() || addressFailures > properties.maxFailuresPerIp()) {
             throw new BusinessException(ErrorCode.LOGIN_TOO_MANY_ATTEMPTS);
         }
 
@@ -51,11 +54,10 @@ public class LoginService {
         String hash = user.map(User::getPasswordHash).orElse(unknownUserHash);
         boolean matches = passwordEncoder.matches(request.password(), hash);
         if (user.isEmpty() || !matches) {
-            limiter.record(emailKey, properties.failureWindow());
-            limiter.record(addressKey, properties.failureWindow());
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
         }
         limiter.clear(emailKey);
+        limiter.release(addressKey);
         return new AuthenticatedUser(user.get().getId(), email);
     }
 

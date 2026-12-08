@@ -11,8 +11,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.marcel615.quantpilot.auth.entity.User;
@@ -264,6 +271,20 @@ class SessionControllerTest {
         }
 
         @Test
+        @DisplayName("CSRF 토큰 없는 모든 기기 로그아웃은 403으로 거절하고 세션을 유지한다")
+        void rejectsLogoutAllWithoutToken() throws Exception {
+            Device laptop = new Device();
+            laptop.login(EMAIL, PASSWORD, false).andExpect(status().isOk());
+            laptop.cookies.remove("XSRF-TOKEN");
+
+            laptop.send(post("/api/auth/logout-all"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("AUTH_CSRF_INVALID"));
+
+            laptop.me().andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("유휴 시간이 지난 세션은 401로 처리한다")
         void rejectsExpiredSession() throws Exception {
             Device device = new Device();
@@ -362,6 +383,44 @@ class SessionControllerTest {
         }
 
         @Test
+        @DisplayName("동시에 틀린 비밀번호를 보내도 비밀번호 확인은 5번까지만 한다")
+        void limitsConcurrentFailures() throws Exception {
+            List<Device> devices = IntStream.range(0, 20).mapToObj(index -> new Device()).toList();
+            for (Device device : devices) {
+                device.issueCsrfToken();
+            }
+            ExecutorService executor = Executors.newFixedThreadPool(10);
+            try {
+                List<Callable<Integer>> attempts = devices.stream()
+                    .<Callable<Integer>>map(device -> () -> device.login(EMAIL, "Wrong-passw0rd", false)
+                        .andReturn().getResponse().getStatus())
+                    .toList();
+                List<Integer> statuses = executor.invokeAll(attempts).stream().map(SessionControllerTest::await).toList();
+
+                assertThat(statuses).filteredOn(status -> status == 401).hasSize(5);
+                assertThat(statuses).filteredOn(status -> status == 429).hasSize(15);
+            } finally {
+                executor.shutdownNow();
+            }
+        }
+
+        @Test
+        @DisplayName("성공한 로그인은 IP의 실패 횟수에 세지 않는다")
+        void doesNotCountSuccessForClientAddress() throws Exception {
+            Device device = new Device();
+            for (int attempt = 0; attempt < 29; attempt++) {
+                device.login("guess" + attempt + "@example.com", "Wrong-passw0rd", false)
+                    .andExpect(status().isUnauthorized());
+            }
+            for (int attempt = 0; attempt < 3; attempt++) {
+                device.login(EMAIL, PASSWORD, false).andExpect(status().isOk());
+            }
+
+            device.login("guess-last@example.com", "Wrong-passw0rd", false).andExpect(status().isUnauthorized());
+            device.login(EMAIL, PASSWORD, false).andExpect(status().isTooManyRequests());
+        }
+
+        @Test
         @DisplayName("같은 IP에서 30번 실패하면 다른 이메일도 429로 거절한다")
         void locksClientAddressAfterThirtyFailures() throws Exception {
             Device device = new Device();
@@ -373,6 +432,17 @@ class SessionControllerTest {
             device.login(EMAIL, PASSWORD, false)
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("AUTH_LOGIN_TOO_MANY_ATTEMPTS"));
+        }
+    }
+
+    private static Integer await(Future<Integer> status) {
+        try {
+            return status.get();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
+        } catch (ExecutionException exception) {
+            throw new IllegalStateException(exception.getCause());
         }
     }
 

@@ -50,7 +50,7 @@ public enum ErrorCode {
         "보안 확인이 만료되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "AUTH_LOGIN_FAILED", "이메일 또는 비밀번호가 올바르지 않습니다."),
     LOGIN_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_LOGIN_TOO_MANY_ATTEMPTS",
-        "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요."),
+        "로그인 시도가 너무 많습니다. 잠시 후(최대 15분) 다시 시도해 주세요."),
     EMAIL_DELIVERY_FAILED(HttpStatus.BAD_GATEWAY, "AUTH_EMAIL_DELIVERY_FAILED",
         "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SERVER_INTERNAL_ERROR",

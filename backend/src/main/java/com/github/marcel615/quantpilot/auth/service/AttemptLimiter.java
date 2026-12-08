@@ -31,6 +31,14 @@ public class AttemptLimiter {
         return count
         """, Long.class);
 
+    // Gives back one attempt of a window that is still open; an ended window stays ended.
+    private static final RedisScript<Long> RELEASE = RedisScript.of("""
+        if redis.call('EXISTS', KEYS[1]) == 1 then
+          return redis.call('DECR', KEYS[1])
+        end
+        return 0
+        """, Long.class);
+
     private final StringRedisTemplate redis;
 
     /** Counts one attempt and returns the number of attempts in the current window, this one included. */
@@ -42,9 +50,9 @@ public class AttemptLimiter {
         return count;
     }
 
-    public boolean reached(String key, int limit) {
-        String count = redis.opsForValue().get(key);
-        return count != null && Long.parseLong(count) >= limit;
+    /** Takes back one attempt counted by {@link #record}, e.g. when it turned out not to be a failure. */
+    public void release(String key) {
+        redis.execute(RELEASE, List.of(key));
     }
 
     public void clear(String key) {
