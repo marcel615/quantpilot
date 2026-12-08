@@ -15,6 +15,17 @@ services:
       timeout: 3s
       retries: 30
 
+  # Login sessions and login/signup attempt counters. Sessions are temporary, so no volume keeps them.
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:${QUANTPILOT_REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   # Local SMTP server that catches the signup verification mails. Open http://127.0.0.1:8025 to read them.
   mailpit:
     image: axllent/mailpit:v1.21
@@ -48,6 +59,8 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_PROFILES_ACTIVE: postgres
@@ -55,6 +68,9 @@ services:
       SPRING_DATASOURCE_USERNAME: quantpilot
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?Set SPRING_DATASOURCE_PASSWORD in the project root .env}
       QUANTPILOT_ANALYSIS_DEMO_URL: http://analytics:8001
+      SPRING_DATA_REDIS_HOST: redis
+      # Set true when the site is served over HTTPS so the session and CSRF cookies are never sent in plain text.
+      QUANTPILOT_AUTH_SECURE_COOKIES: ${QUANTPILOT_AUTH_SECURE_COOKIES:-false}
       # Signup verification mail: Mailpit by default; point these at a real SMTP server to send actual mail.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}

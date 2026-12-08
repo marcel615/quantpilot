@@ -1,3 +1,4 @@
+import { AccountPanel } from '../features/auth/index';
 import { Action, Card } from '../shared/Panel';
 
 export function Alerts() {
@@ -10,10 +11,12 @@ export function Alerts() {
 
 export function Settings() {
   return (
-    <Card title="환경 설정">
-      <p>알림 설정은 연결 전입니다.</p>
-      <Action to="/signup">이메일로 회원가입</Action>
-    </Card>
+    <>
+      <AccountPanel />
+      <Card title="환경 설정">
+        <p>알림 설정은 연결 전입니다.</p>
+      </Card>
+    </>
   );
 }
 

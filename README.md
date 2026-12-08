@@ -93,14 +93,22 @@ Flyway는 `backend/src/main/resources/db/migration/`의 SQL을 적용합니다. 
 
 설정 화면의 **이메일로 회원가입**(`#/signup`)에서 이메일 인증번호를 받아 계정을 만듭니다. 인증 메일은 로컬 개발용 [Mailpit](https://mailpit.axllent.org/)이 받아 보관하므로 실제 메일은 발송되지 않습니다. Docker Compose 전체 실행(`docker compose up -d --build --wait`)에는 Mailpit이 포함되며, 메일은 `http://127.0.0.1:8025`(`QUANTPILOT_MAIL_UI_PORT`로 변경)에서 확인합니다.
 
-호스트에서 Spring Boot를 실행할 때는 PostgreSQL과 Mailpit을 함께 시작합니다. 회원가입 API는 `postgres` 프로필에서만 동작하며 SMTP 기본 주소는 `127.0.0.1:1025`입니다.
+호스트에서 Spring Boot를 실행할 때는 PostgreSQL, Mailpit과 Redis를 함께 시작합니다. 회원가입과 로그인 API는 `postgres` 프로필에서만 동작하며 SMTP 기본 주소는 `127.0.0.1:1025`입니다.
 
 ```sh
-docker compose up -d --wait postgres mailpit
+docker compose up -d --wait postgres mailpit redis
 node scripts/run-local-postgres.mjs
 ```
 
-실제 SMTP 서버로 보내려면 `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE`를 지정하고 발신 주소는 `QUANTPILOT_AUTH_SIGNUP_MAIL_FROM`으로 지정합니다. Compose는 루트 `.env`에서, `scripts/run-local-postgres.mjs`는 셸 환경 변수에서 읽습니다. 인증번호·토큰 규칙과 오류는 [인증 정책](specs/auth-policy.md#회원가입-이메일-인증)과 [OpenAPI](specs/openapi.yaml)를 따릅니다. 로그인과 IP 단위 요청 제한은 후속 기능입니다.
+실제 SMTP 서버로 보내려면 `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH`, `SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE`를 지정하고 발신 주소는 `QUANTPILOT_AUTH_SIGNUP_MAIL_FROM`으로 지정합니다. Compose는 루트 `.env`에서, `scripts/run-local-postgres.mjs`는 셸 환경 변수에서 읽습니다. 인증번호·토큰 규칙과 오류는 [인증 정책](specs/auth-policy.md#회원가입-이메일-인증)과 [OpenAPI](specs/openapi.yaml)를 따릅니다.
+
+### 로그인과 로그아웃
+
+사이드바의 **로그인**(`#/login`)에서 가입한 이메일과 비밀번호로 로그인합니다. **로그인 유지**를 선택하면 브라우저를 닫아도 14일 동안 로그인이 유지되고, 선택하지 않으면 브라우저를 닫거나 30분 동안 사용하지 않을 때 로그아웃됩니다. 로그인하면 사이드바에 닉네임이 표시되며 **설정**에서 현재 기기 또는 모든 기기에서 로그아웃할 수 있습니다.
+
+로그인 세션과 로그인 실패 횟수는 Redis에 저장합니다. Docker Compose 전체 실행에는 Redis가 포함되며, 호스트 실행은 위 명령처럼 `redis`를 함께 시작합니다. 포트 6379가 사용 중이면 루트 `.env`의 `QUANTPILOT_REDIS_PORT`를 바꿉니다. Redis를 재시작하면 모든 로그인이 끝납니다. HTTPS로 서비스할 때는 `QUANTPILOT_AUTH_SECURE_COOKIES=true`로 세션·CSRF 쿠키를 HTTPS에서만 보내게 합니다.
+
+공개 API(시장·분석·예제·회원가입·로그인)를 뺀 API는 로그인이 필요하며, 로그인·로그아웃처럼 세션을 쓰는 상태 변경 요청에는 CSRF 토큰 헤더가 필요합니다. 세션·쿠키·실패 제한 규칙은 [인증 정책](specs/auth-policy.md)과 [OpenAPI](specs/openapi.yaml)를 따릅니다.
 
 ### 시장·종목 탐색
 
