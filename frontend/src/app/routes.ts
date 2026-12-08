@@ -4,7 +4,7 @@ import type { RoutePath } from '../shared/navigation';
 import type { SymbolProps } from '../features/market/index';
 import { Analysis, Compare } from '../pages/Analysis';
 import AnalysisDemo from '../features/analysis/AnalysisDemo';
-import { SignUp } from '../features/auth/index';
+import { Login, SignUp } from '../features/auth/index';
 import { Dashboard } from '../pages/Dashboard';
 import { Market, MarketDetail, Watchlist } from '../pages/Market';
 import { Alerts, NotFound, Settings } from '../pages/OtherScreens';
@@ -27,6 +27,7 @@ const screens = {
   '/alerts': { title: '알림', Screen: Alerts },
   '/settings': { title: '설정', Screen: Settings },
   '/signup': { title: '회원가입', Screen: SignUp },
+  '/login': { title: '로그인', Screen: Login },
 } satisfies Record<RoutePath, ScreenDefinition>;
 
 const menuPaths = [
@@ -37,7 +38,6 @@ const menuPaths = [
   '/portfolios',
   '/alerts',
   '/settings',
-  '/signup',
 ] satisfies RoutePath[];
 export const menus = menuPaths.map((path) => ({ path, label: screens[path].title }));
 

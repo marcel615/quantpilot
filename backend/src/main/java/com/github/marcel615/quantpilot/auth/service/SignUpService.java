@@ -59,9 +59,15 @@ public class SignUpService {
     private final AuthProperties properties;
     private final Clock clock;
     private final TransactionTemplate transactions;
+    private final AttemptLimiter limiter;
     private final SecureRandom random = new SecureRandom();
 
-    public VerificationCodeResponse requestCode(VerificationCodeRequest request) {
+    /** Issues a code; besides the per-email limits, one client address may ask for a limited number of codes per hour. */
+    public VerificationCodeResponse requestCode(VerificationCodeRequest request, String clientIp) {
+        long sentFromAddress = limiter.record(AttemptLimiter.SIGNUP_CODES_BY_IP + clientIp, SEND_WINDOW);
+        if (sentFromAddress > properties.ipHourlySendLimit()) {
+            throw new BusinessException(ErrorCode.CODE_SEND_LIMIT_EXCEEDED);
+        }
         String email = normalize(request.email());
         String code = randomCode();
         UUID issuedId = transactions.execute(status -> issue(email, code));

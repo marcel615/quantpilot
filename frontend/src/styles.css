@@ -73,6 +73,12 @@ a { color: var(--accent); }
   font-weight: 650;
 }
 
+.sidebar nav.account {
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #2c4a3f;
+}
+
 .workspace {
   width: 100%;
   max-width: 82rem;
@@ -378,6 +384,12 @@ button.secondary-button {
 }
 
 button.secondary-button:hover { background: #e0eee7; }
+
+.auth-check {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+}
 
 .confirmation {
   padding: .75rem 1rem;

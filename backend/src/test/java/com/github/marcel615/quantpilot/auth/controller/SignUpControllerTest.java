@@ -42,6 +42,9 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.RedisCallback;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
@@ -51,6 +54,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -69,6 +73,10 @@ class SignUpControllerTest {
     @ServiceConnection
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")
         .withUsername("quantpilot");
+
+    @Container
+    @ServiceConnection(name = "redis")
+    static final GenericContainer<?> redis = new GenericContainer<>("redis:7.4-alpine").withExposedPorts(6379);
 
     @TestConfiguration
     static class ClockConfig {
@@ -91,6 +99,9 @@ class SignUpControllerTest {
     @Autowired
     private ObjectMapper json;
 
+    @Autowired
+    private StringRedisTemplate redisTemplate;
+
     @MockitoBean
     private JavaMailSender mailSender;
 
@@ -100,6 +111,8 @@ class SignUpControllerTest {
         jdbc.update("delete from quantpilot.users");
         clock.set(START);
         Mockito.reset(mailSender);
+        // Attempt counters of the client address outlive a single test otherwise.
+        redisTemplate.execute((RedisCallback<Void>) connection -> flush(connection));
     }
 
     @Nested
@@ -311,6 +324,19 @@ class SignUpControllerTest {
         }
 
         @Test
+        @DisplayName("같은 IP에서 1시간에 20번을 넘게 요청하면 이메일이 달라도 거절한다")
+        void limitsCodesPerClientAddress() throws Exception {
+            for (int index = 0; index < 20; index++) {
+                requestCode("address" + index + "@example.com").andExpect(status().isOk());
+            }
+
+            requestCode("address20@example.com")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("AUTH_CODE_SEND_LIMIT_EXCEEDED"));
+            assertThat(count("signup_verifications")).isEqualTo(20);
+        }
+
+        @Test
         @DisplayName("같은 이메일로 동시에 요청하면 한 건만 발급한다")
         void issuesOnlyOneCodeUnderConcurrentRequests() throws Exception {
             ExecutorService executor = Executors.newFixedThreadPool(4);
@@ -474,6 +500,11 @@ class SignUpControllerTest {
         JsonNode node = json.readTree(body);
         clock.advance(Duration.ofSeconds(1));
         return node.get("verificationToken").asText();
+    }
+
+    private static Void flush(RedisConnection connection) {
+        connection.serverCommands().flushAll();
+        return null;
     }
 
     private ResultActions requestCode(String email) throws Exception {

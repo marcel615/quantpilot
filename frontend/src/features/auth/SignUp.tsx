@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Action } from '../../shared/Panel';
 import type { FieldError } from '../../shared/apiError';
+import { Field } from './Field';
 import {
   confirmVerificationCode,
   register,
@@ -34,30 +35,6 @@ function toFieldMessages(errors: FieldError[]): { fields: FieldMessages; rest: s
     else rest.push(message);
   }
   return { fields, rest };
-}
-
-function Field({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="auth-field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {error && (
-        <p id={id + '-error'} role="alert" className="field-error">
-          {error}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export default function SignUp() {
@@ -236,10 +213,8 @@ export default function SignUp() {
     return (
       <section className="panel auth-form">
         <h2>가입이 완료되었습니다</h2>
-        <p role="status">
-          {verifiedEmail} 계정이 만들어졌습니다. 로그인과 계정 관리는 후속 기능에서 제공합니다.
-        </p>
-        <Action to="/">대시보드로 이동</Action>
+        <p role="status">{verifiedEmail} 계정이 만들어졌습니다. 이제 로그인할 수 있습니다.</p>
+        <Action to="/login">로그인하기</Action>
       </section>
     );
   }

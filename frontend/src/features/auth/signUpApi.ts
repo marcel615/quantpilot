@@ -14,15 +14,16 @@ export type Registered = { id: string; email: string; nickname: string };
 // Error codes the signup form explains to the user; anything else is a general failure.
 const ACTIONABLE_CODES = /^(AUTH_|REQUEST_INVALID$|REQUEST_BODY_UNREADABLE$)/;
 
-async function post<T>(
+export async function post<T>(
   path: string,
-  body: Record<string, string>,
+  body: Record<string, string | boolean>,
   isPayload: (value: unknown) => value is T,
   signal: AbortSignal,
+  headers: Record<string, string> = {},
 ): Promise<ApiOutcome<T>> {
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
     signal,
   });

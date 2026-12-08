@@ -7,6 +7,7 @@ import com.github.marcel615.quantpilot.auth.dto.response.SignUpResponse;
 import com.github.marcel615.quantpilot.auth.dto.response.VerificationCodeResponse;
 import com.github.marcel615.quantpilot.auth.dto.response.VerificationTokenResponse;
 import com.github.marcel615.quantpilot.auth.service.SignUpService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Profile;
@@ -25,8 +26,11 @@ public class SignUpController {
     private final SignUpService signUp;
 
     @PostMapping("/verification-codes")
-    public ResponseEntity<VerificationCodeResponse> requestCode(@Valid @RequestBody VerificationCodeRequest request) {
-        return ResponseEntity.ok(signUp.requestCode(request));
+    public ResponseEntity<VerificationCodeResponse> requestCode(
+        @Valid @RequestBody VerificationCodeRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        return ResponseEntity.ok(signUp.requestCode(request, httpRequest.getRemoteAddr()));
     }
 
     @PostMapping("/verification-codes/confirm")

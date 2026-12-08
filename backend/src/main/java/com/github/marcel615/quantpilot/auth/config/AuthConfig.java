@@ -9,7 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration
-@EnableConfigurationProperties(AuthProperties.class)
+@EnableConfigurationProperties({AuthProperties.class, LoginProperties.class})
 public class AuthConfig {
     /** Overridden by tests to move time without sleeping. */
     @Bean
@@ -17,7 +17,7 @@ public class AuthConfig {
         return Clock.systemUTC();
     }
 
-    /** Hashes passwords and verification codes with a per-hash salt. Spring Security itself arrives with QP-33. */
+    /** Hashes passwords and verification codes with a per-hash salt. */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

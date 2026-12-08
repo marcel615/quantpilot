@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.HttpMediaTypeException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -99,6 +101,15 @@ public class GlobalExceptionHandler {
             .headers(framework.getHeaders())
             .contentType(MediaType.APPLICATION_JSON)
             .body(ErrorResponse.of(ErrorCode.forFramework(status)));
+    }
+
+    /**
+     * Leaves login and permission failures to the security filters, which answer 401 or 403, instead of letting the
+     * handler of unexpected failures turn them into 500.
+     */
+    @ExceptionHandler({AuthenticationException.class, AccessDeniedException.class})
+    public void rethrowSecurityException(RuntimeException exception) {
+        throw exception;
     }
 
     @ExceptionHandler(Exception.class)

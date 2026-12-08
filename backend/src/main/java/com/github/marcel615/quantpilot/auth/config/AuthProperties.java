@@ -17,6 +17,7 @@ public record AuthProperties(
     @DefaultValue("5") @Min(1) int maxCodeAttempts,
     @DefaultValue("60s") @NotNull Duration resendInterval,
     @DefaultValue("5") @Min(1) int hourlySendLimit,
+    @DefaultValue("20") @Min(1) int ipHourlySendLimit,
     @DefaultValue("10m") @NotNull Duration tokenTtl,
     @DefaultValue("no-reply@quantpilot.local") @NotBlank String mailFrom
 ) {}
