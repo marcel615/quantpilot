@@ -14,8 +14,10 @@ export type RoutePath =
   | '/portfolios/management'
   | '/alerts'
   | '/settings'
+  | '/settings/account'
   | '/signup'
-  | '/login';
+  | '/login'
+  | '/password-reset';
 type SelectionPath = '/market' | '/analysis' | '/analysis/compare';
 export type RouteDestination =
   RoutePath | `${SelectionPath}?${string}` | `/market/detail?symbol=${string}`;

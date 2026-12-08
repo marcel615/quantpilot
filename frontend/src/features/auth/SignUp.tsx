@@ -2,12 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Action } from '../../shared/Panel';
 import type { FieldError } from '../../shared/apiError';
 import { Field } from './Field';
-import {
-  confirmVerificationCode,
-  register,
-  requestVerificationCode,
-  type ApiOutcome,
-} from './signUpApi';
+import type { ApiOutcome } from './apiClient';
+import { confirmVerificationCode, register, requestVerificationCode } from './signUpApi';
 import {
   CODE_LENGTH,
   normalizeEmail,

@@ -17,7 +17,12 @@ function AccountLink({ path }: { path: string }) {
   const { auth } = useAuth();
   if (auth.status === 'signedIn') {
     return (
-      <a href="#/settings" aria-current={path === '/settings' ? 'page' : undefined}>
+      <a
+        href="#/settings"
+        aria-current={
+          path === '/settings' ? 'page' : path === '/settings/account' ? 'location' : undefined
+        }
+      >
         {auth.user.nickname} 님
       </a>
     );

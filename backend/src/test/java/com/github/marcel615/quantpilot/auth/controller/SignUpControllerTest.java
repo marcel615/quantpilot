@@ -107,7 +107,7 @@ class SignUpControllerTest {
 
     @BeforeEach
     void resetState() {
-        jdbc.update("delete from quantpilot.signup_verifications");
+        jdbc.update("delete from quantpilot.email_verifications");
         jdbc.update("delete from quantpilot.users");
         clock.set(START);
         Mockito.reset(mailSender);
@@ -143,7 +143,7 @@ class SignUpControllerTest {
             assertThat(hash).startsWith("$2").doesNotContain(PASSWORD);
             assertThat(jdbc.queryForObject("select email from quantpilot.users", String.class))
                 .isEqualTo("alice@example.com");
-            assertThat(count("signup_verifications")).isZero();
+            assertThat(count("email_verifications")).isZero();
         }
     }
 
@@ -249,7 +249,7 @@ class SignUpControllerTest {
                 assertThat(statuses).filteredOn(status -> status == 400).hasSize(4);
                 assertThat(statuses).filteredOn(status -> status == 429).hasSize(16);
                 assertThat(jdbc.queryForObject(
-                    "select failed_attempts from quantpilot.signup_verifications where email = 'race@example.com'",
+                    "select failed_attempts from quantpilot.email_verifications where email = 'race@example.com'",
                     Integer.class)).isEqualTo(5);
                 confirm("race@example.com", code).andExpect(status().isTooManyRequests());
             } finally {
@@ -333,7 +333,7 @@ class SignUpControllerTest {
             requestCode("address20@example.com")
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("AUTH_CODE_SEND_LIMIT_EXCEEDED"));
-            assertThat(count("signup_verifications")).isEqualTo(20);
+            assertThat(count("email_verifications")).isEqualTo(20);
         }
 
         @Test
@@ -349,7 +349,7 @@ class SignUpControllerTest {
 
                 assertThat(statuses).containsOnlyOnce(200);
                 assertThat(statuses).filteredOn(status -> status != 200).allMatch(status -> status == 429);
-                assertThat(count("signup_verifications")).isEqualTo(1);
+                assertThat(count("email_verifications")).isEqualTo(1);
             } finally {
                 executor.shutdownNow();
             }
@@ -380,7 +380,7 @@ class SignUpControllerTest {
             requestCode("down@example.com")
                 .andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.code").value("AUTH_EMAIL_DELIVERY_FAILED"));
-            assertThat(count("signup_verifications")).isZero();
+            assertThat(count("email_verifications")).isZero();
 
             Mockito.reset(mailSender);
             requestCode("down@example.com").andExpect(status().isOk());

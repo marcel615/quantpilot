@@ -1,0 +1,237 @@
+import { useState, type FormEvent } from 'react';
+import { Action, Card } from '../../shared/Panel';
+import { changeNickname, changePassword } from './accountApi';
+import { useAuth, useFreshAuth } from './AuthContext';
+import { Field } from './Field';
+import { splitFieldErrors } from './fieldErrors';
+import type { CurrentUser } from './sessionApi';
+import { validateNickname, validatePassword, validatePasswordConfirmation } from './signUpModel';
+import { useSubmission } from './useSubmission';
+
+const GENERAL_FAILURE = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+
+// The signed-in user's own account: the profile, the nickname and the password.
+export default function Account() {
+  const { auth, refresh } = useFreshAuth();
+
+  if (auth.status === 'checking') {
+    return (
+      <Card title="계정">
+        <p role="status">로그인 상태를 확인하는 중입니다.</p>
+      </Card>
+    );
+  }
+  if (auth.status === 'unavailable') {
+    return (
+      <Card title="계정">
+        <p role="alert">로그인 상태를 확인하지 못했습니다.</p>
+        <button type="button" onClick={refresh}>
+          다시 확인
+        </button>
+      </Card>
+    );
+  }
+  if (auth.status === 'signedOut') {
+    return (
+      <Card title="계정">
+        <p>로그인하면 내 정보를 확인하고 바꿀 수 있습니다.</p>
+        <div className="actions">
+          <Action to="/login">로그인</Action>
+          <Action to="/signup">이메일로 회원가입</Action>
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <NicknameForm user={auth.user} />
+      <PasswordForm />
+    </>
+  );
+}
+
+function NicknameForm({ user }: { user: CurrentUser }) {
+  const { signedIn, signedOut } = useAuth();
+  const { submitting, run } = useSubmission();
+  const [nickname, setNickname] = useState(user.nickname);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [info, setInfo] = useState('');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = nickname.trim();
+    const problem = validateNickname(trimmed);
+    setInfo('');
+    setNotice('');
+    setError(problem ?? '');
+    if (problem) return;
+    const outcome = await run((signal) => changeNickname(trimmed, signal));
+    if (!outcome) return;
+    if (outcome.status === 'ok') {
+      signedIn(outcome.data);
+      setNickname(outcome.data.nickname);
+      setInfo('닉네임을 변경했습니다.');
+      return;
+    }
+    if (outcome.status === 'rejected' && outcome.code === 'AUTH_REQUIRED') {
+      signedOut();
+      return;
+    }
+    if (outcome.status === 'failed') {
+      setNotice(outcome.message ?? GENERAL_FAILURE);
+      return;
+    }
+    const { fields, rest } = splitFieldErrors(outcome.errors, ['nickname'] as const);
+    setError(fields.nickname ?? '');
+    setNotice(fields.nickname && rest.length === 0 ? '' : (rest[0] ?? outcome.message));
+  }
+
+  return (
+    <section className="panel auth-form">
+      <h2>내 정보</h2>
+      <p>
+        이메일 <strong>{user.email}</strong> (변경할 수 없습니다)
+      </p>
+      <form noValidate onSubmit={(event) => void submit(event)}>
+        <Field id="account-nickname" label="닉네임 (2~20자)" error={error}>
+          <input
+            id="account-nickname"
+            type="text"
+            autoComplete="nickname"
+            value={nickname}
+            disabled={submitting}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'account-nickname-error' : undefined}
+            onChange={(event) => setNickname(event.target.value)}
+          />
+        </Field>
+        {info && <p role="status">{info}</p>}
+        {notice && (
+          <p role="alert" className="field-error">
+            {notice}
+          </p>
+        )}
+        <button type="submit" disabled={submitting}>
+          {submitting ? '변경 중…' : '닉네임 변경'}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+type PasswordFields = Partial<Record<'currentPassword' | 'newPassword' | 'confirmation', string>>;
+const PASSWORD_FIELDS = ['currentPassword', 'newPassword'] as const;
+
+function PasswordForm() {
+  const { signedOut } = useAuth();
+  const { submitting, run } = useSubmission();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [errors, setErrors] = useState<PasswordFields>({});
+  const [notice, setNotice] = useState('');
+  const [info, setInfo] = useState('');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const problems: PasswordFields = {
+      currentPassword: currentPassword === '' ? '현재 비밀번호를 입력해 주세요.' : undefined,
+      newPassword: validatePassword(newPassword),
+      confirmation: validatePasswordConfirmation(newPassword, confirmation),
+    };
+    setInfo('');
+    setNotice('');
+    setErrors(problems);
+    if (problems.currentPassword || problems.newPassword || problems.confirmation) return;
+    const outcome = await run((signal) => changePassword({ currentPassword, newPassword }, signal));
+    if (!outcome) return;
+    if (outcome.status === 'ok') {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmation('');
+      setErrors({});
+      setInfo('비밀번호를 변경했습니다. 다른 기기에서는 로그아웃되었습니다.');
+      return;
+    }
+    if (outcome.status === 'rejected' && outcome.code === 'AUTH_REQUIRED') {
+      signedOut();
+      return;
+    }
+    if (outcome.status === 'failed') {
+      setNotice(outcome.message ?? GENERAL_FAILURE);
+      return;
+    }
+    if (outcome.code === 'AUTH_CURRENT_PASSWORD_INVALID') {
+      setErrors({ currentPassword: outcome.message });
+      return;
+    }
+    const { fields, rest } = splitFieldErrors(outcome.errors, PASSWORD_FIELDS);
+    setErrors(fields);
+    setNotice(
+      Object.keys(fields).length > 0 && rest.length === 0 ? '' : (rest[0] ?? outcome.message),
+    );
+  }
+
+  return (
+    <section className="panel auth-form">
+      <h2>비밀번호 변경</h2>
+      <p>변경하면 이 기기를 뺀 모든 기기에서 로그아웃됩니다.</p>
+      <form noValidate onSubmit={(event) => void submit(event)}>
+        <Field id="account-current-password" label="현재 비밀번호" error={errors.currentPassword}>
+          <input
+            id="account-current-password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            disabled={submitting}
+            aria-invalid={errors.currentPassword ? true : undefined}
+            aria-describedby={errors.currentPassword ? 'account-current-password-error' : undefined}
+            onChange={(event) => setCurrentPassword(event.target.value)}
+          />
+        </Field>
+        <Field
+          id="account-new-password"
+          label="새 비밀번호 (8~64자, 영문자와 숫자 포함)"
+          error={errors.newPassword}
+        >
+          <input
+            id="account-new-password"
+            type="password"
+            autoComplete="new-password"
+            value={newPassword}
+            disabled={submitting}
+            aria-invalid={errors.newPassword ? true : undefined}
+            aria-describedby={errors.newPassword ? 'account-new-password-error' : undefined}
+            onChange={(event) => setNewPassword(event.target.value)}
+          />
+        </Field>
+        <Field id="account-confirmation" label="새 비밀번호 확인" error={errors.confirmation}>
+          <input
+            id="account-confirmation"
+            type="password"
+            autoComplete="new-password"
+            value={confirmation}
+            disabled={submitting}
+            aria-invalid={errors.confirmation ? true : undefined}
+            aria-describedby={errors.confirmation ? 'account-confirmation-error' : undefined}
+            onChange={(event) => setConfirmation(event.target.value)}
+          />
+        </Field>
+        {info && <p role="status">{info}</p>}
+        {notice && (
+          <p role="alert" className="field-error">
+            {notice}
+          </p>
+        )}
+        <button type="submit" disabled={submitting}>
+          {submitting ? '변경 중…' : '비밀번호 변경'}
+        </button>
+      </form>
+      <p>
+        현재 비밀번호가 기억나지 않으면 로그아웃한 뒤 <a href="#/password-reset">비밀번호 재설정</a>
+        을 이용하세요.
+      </p>
+    </section>
+  );
+}

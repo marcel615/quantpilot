@@ -39,7 +39,7 @@ public class LoginService {
     }
 
     public AuthenticatedUser authenticate(LoginRequest request, String clientIp) {
-        String email = SignUpService.normalize(request.email());
+        String email = EmailAddresses.normalize(request.email());
         String emailKey = AttemptLimiter.LOGIN_FAILURES_BY_EMAIL + email;
         String addressKey = AttemptLimiter.LOGIN_FAILURES_BY_IP + clientIp;
         // Each attempt is counted as a failure before the password is checked, so concurrent attempts cannot all pass
