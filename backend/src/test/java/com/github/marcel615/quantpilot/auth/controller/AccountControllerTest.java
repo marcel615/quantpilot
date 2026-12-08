@@ -187,6 +187,19 @@ class AccountControllerTest {
         }
 
         @Test
+        @DisplayName("로그인 유지 기기는 비밀번호를 바꿔도 쿠키 수명을 유지한다")
+        void keepsTheCookieLifetimeOfAKeptLogin() throws Exception {
+            TestDevice kept = new TestDevice(mvc, json);
+            kept.login(EMAIL, PASSWORD, true).andExpect(status().isOk());
+            TestDevice plain = signedIn();
+
+            kept.changePassword(PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
+            assertThat(kept.cookie("SESSION").getMaxAge()).isEqualTo(14 * 24 * 60 * 60);
+
+            plain.changePassword(NEW_PASSWORD, PASSWORD).andExpect(status().isUnauthorized());
+        }
+
+        @Test
         @DisplayName("다른 사용자의 세션과 비밀번호에는 영향을 주지 않는다")
         void leavesOtherUsersAlone() throws Exception {
             TestDevice bob = new TestDevice(mvc, json);

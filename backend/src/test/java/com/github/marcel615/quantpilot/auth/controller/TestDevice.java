@@ -32,8 +32,12 @@ class TestDevice {
     }
 
     ResultActions login(String email, String password) throws Exception {
+        return login(email, password, false);
+    }
+
+    ResultActions login(String email, String password, boolean rememberMe) throws Exception {
         return sendWithToken(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-            .content(json.writeValueAsString(Map.of("email", email, "password", password, "rememberMe", false))));
+            .content(json.writeValueAsString(Map.of("email", email, "password", password, "rememberMe", rememberMe))));
     }
 
     ResultActions me() throws Exception {

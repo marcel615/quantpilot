@@ -114,7 +114,13 @@ public class SessionService {
     public void rotateAndEndOthers(AuthenticatedUser user, HttpServletRequest request) {
         // The new id exists only in memory until the response is committed, so the others are found by the stored id.
         endOthers(user, request);
+        HttpSession session = request.getSession();
         request.changeSessionId();
+        // The new id is written as a new cookie; a kept login must keep its cookie lifetime instead of becoming a
+        // browser-session cookie that is lost when the browser closes.
+        if (session.getMaxInactiveInterval() == properties.rememberMeDuration().toSeconds()) {
+            request.setAttribute(RememberMeCookieSerializer.REMEMBER_ME_ATTRIBUTE, Boolean.TRUE);
+        }
     }
 
     /** Ends every session of the user, e.g. after a password reset by someone who is not signed in. */
