@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Action, Card } from '../../shared/Panel';
-import { useAuth } from './AuthContext';
+import { useFreshAuth } from './AuthContext';
 import { logout } from './sessionApi';
 
 const LOGOUT_FAILURE = '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
 // The signed-in account with sign-out on this device or on every device, or the way in when signed out.
 export function AccountPanel() {
-  const { auth, signedOut, refresh } = useAuth();
+  const { auth, signedOut, refresh } = useFreshAuth();
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
   const [info, setInfo] = useState('');

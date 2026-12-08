@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Action } from '../../shared/Panel';
-import { useAuth } from './AuthContext';
+import { useFreshAuth } from './AuthContext';
 import { Field } from './Field';
 import { login } from './sessionApi';
 
@@ -9,7 +9,7 @@ type FieldMessages = Partial<Record<'email' | 'password', string>>;
 const GENERAL_FAILURE = '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
 export default function Login() {
-  const { auth, signedIn } = useAuth();
+  const { auth, signedIn } = useFreshAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);

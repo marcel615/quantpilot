@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -177,4 +178,25 @@ it('reports an unknown login state and checks again on request', async () => {
 
   expect(await screen.findByRole('link', { name: '로그인' })).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it('checks again when the login screen opens, so a session ended on another device shows the form', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(signedOut());
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  function OpenLater() {
+    const [open, setOpen] = useState(false);
+    return open ? <Login /> : <button onClick={() => setOpen(true)}>열기</button>;
+  }
+  renderWithAuth(<OpenLater />);
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  await user.click(screen.getByRole('button', { name: '열기' }));
+
+  expect(await screen.findByLabelText('이메일')).toBeTruthy();
+  expect(callOf(fetchMock, 1).path).toBe('/api/auth/me');
 });
