@@ -14,6 +14,7 @@ import {
 } from './conditionsModel';
 import { PortfolioComparison } from './PortfolioComparison';
 import { RiskAnalysis } from './RiskAnalysis';
+import { Recommendations } from './Recommendations';
 import { useConditionSubmission } from './useConditionSubmission';
 
 const percent = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
@@ -22,7 +23,9 @@ const riskLabel = (value: RiskTarget) =>
 
 export function AnalysisConditions({
   selectedSymbols,
+  comparing = false,
 }: {
+  comparing?: boolean;
   selectedSymbols: readonly InstrumentSymbol[];
 }) {
   const [period, setPeriod] = useState(defaultPeriod);
@@ -232,8 +235,20 @@ export function AnalysisConditions({
       <div aria-live="polite">
         {current?.status === 'confirmed' && <Confirmation confirmed={current.confirmed} />}
       </div>
-      {current?.status === 'confirmed' && <RiskAnalysis confirmed={current.confirmed} />}
-      {current?.status === 'confirmed' && <PortfolioComparison confirmed={current.confirmed} />}
+      {comparing &&
+        (current?.status === 'confirmed' ? (
+          <Recommendations confirmed={current.confirmed} />
+        ) : (
+          <p>
+            분석 조건을 확인하면 수익 추구형, 균형형, 안정 추구형의 추천 조합을 비교할 수 있습니다.
+          </p>
+        ))}
+      {!comparing && current?.status === 'confirmed' && (
+        <RiskAnalysis confirmed={current.confirmed} />
+      )}
+      {!comparing && current?.status === 'confirmed' && (
+        <PortfolioComparison confirmed={current.confirmed} />
+      )}
     </form>
   );
 }

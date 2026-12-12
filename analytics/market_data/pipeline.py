@@ -1,5 +1,6 @@
 """Validate a complete request and publish its reproducible artifacts."""
 
+from collections.abc import Callable
 import csv
 from dataclasses import dataclass
 from datetime import date, datetime, UTC
@@ -10,6 +11,7 @@ import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
+from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -48,7 +50,7 @@ class Result:
     raw_pages: dict
 
 
-def trading_days(calendar, query):
+def trading_days(calendar: object, query: Query) -> set[date]:
     if not isinstance(calendar, list):
         raise DataError("Trading calendar: expected a list of sessions")
     try:
@@ -92,7 +94,10 @@ def bar_values(bar, context):
     return tuple(values)
 
 
-def collect_mode(get, query, zone, mode, expected, *, require_complete=True):
+def collect_mode(
+    get: Callable[[str, dict[str, Any]], str], query: Query, zone: ZoneInfo, mode: str,
+    expected: set[tuple[str, date]], *, require_complete: bool = True,
+) -> tuple[dict[tuple[str, date], tuple[str, ...]], list[str]]:
     values = {}
     bodies = []
     for body, bars in iter_bar_pages(get, query.symbols, query.start, query.end, zone, mode):

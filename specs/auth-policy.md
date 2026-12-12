@@ -6,7 +6,7 @@
 
 - **로그인 방식:** 이메일·비밀번호를 확인한 뒤 Spring Security가 서버 세션을 만든다. 세션은 Spring Session으로 Redis에 저장해 백엔드 인스턴스가 공유한다. 세션에는 사용자 ID와 이메일만 두고 닉네임 등은 요청할 때 DB에서 읽는다.
 - **기본 거부:** 아래 공개 API를 뺀 모든 `/api/**`는 로그인이 필요하다. 비로그인 요청은 경로가 없어도 401 `AUTH_REQUIRED`로 응답해 비공개 경로의 존재를 드러내지 않는다.
-- **공개 API:** 시장·종목 조회(`GET /api/market/**`), 포트폴리오 분석(`POST /api/analysis/conditions`, `/risk`, `/comparison`), 예제(`GET /api/dev/analysis-demo`), 회원가입(`/api/auth/signup/**`), 비밀번호 재설정(`/api/auth/password-reset/**`), 로그인·로그아웃(`POST /api/auth/login`, `/logout`), CSRF 토큰(`GET /api/auth/csrf`).
+- **공개 API:** 시장·종목 조회(`GET /api/market/**`), 포트폴리오 분석(`POST /api/analysis/conditions`, `/risk`, `/comparison`, `/recommendations`), 예제(`GET /api/dev/analysis-demo`), 회원가입(`/api/auth/signup/**`), 비밀번호 재설정(`/api/auth/password-reset/**`), 로그인·로그아웃(`POST /api/auth/login`, `/logout`), CSRF 토큰(`GET /api/auth/csrf`).
 - **소유권:** 개인 데이터 API는 요청 값이 아니라 세션의 사용자 ID로만 자신의 데이터를 조회·변경한다. `/api/auth/me`(조회·닉네임 변경)와 `PUT /api/auth/me/password`가 첫 사례이며 관심 종목 등 이후 기능도 같은 규칙을 따른다. 세션의 계정이 없어졌으면 그 세션을 끝내고 401로 응답한다.
 - **권한:** 현재는 일반 사용자 한 종류다. 관리자 기능은 후속 검토 대상이다.
 
@@ -63,7 +63,7 @@
 
 - **세션 쿠키:** 이름 `SESSION`, `HttpOnly`, `SameSite=Lax`, `Path=/`. `Secure`는 `QUANTPILOT_AUTH_SECURE_COOKIES=true`로 켜며 HTTPS 배포에서는 반드시 켠다. 로컬 HTTP 개발의 기본값은 끈다.
 - **CSRF:** 스크립트가 읽을 수 있는 `XSRF-TOKEN` 쿠키(`SameSite=Lax`, `Secure`는 세션 쿠키와 같음)의 값을 `X-XSRF-TOKEN` 헤더로 다시 보내는 이중 제출 방식이다. 로그인(로그인 CSRF 방지), 로그아웃과 앞으로 추가할 모든 비공개 상태 변경 요청에 적용한다. 토큰이 없거나 다르면 403 `AUTH_CSRF_INVALID`다. 쿠키가 없으면 클라이언트는 `GET /api/auth/csrf`로 먼저 받는다.
-- **CSRF 제외:** 세션을 읽거나 만들지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`)는 위조 요청이 사용자 권한을 얻지 못하므로 기존 호출 계약을 유지해 토큰을 요구하지 않는다. 이 경로에 세션이 필요한 동작을 추가하면 제외 목록에서 뺀다.
+- **CSRF 제외:** 세션을 읽거나 만들지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`, `/api/analysis/recommendations`)는 위조 요청이 사용자 권한을 얻지 못하므로 기존 호출 계약을 유지해 토큰을 요구하지 않는다. 이 경로에 세션이 필요한 동작을 추가하면 제외 목록에서 뺀다.
 - **출처:** 브라우저 화면과 API는 같은 출처(`/api/` 프록시)에서 제공하며 CORS를 열지 않는다.
 - **모바일 앱:** 네이티브 클라이언트의 쿠키 저장·CSRF 처리는 앱 도입 작업에서 정한다.
 - 운영 환경은 전송 구간 암호화(HTTPS와 SMTP STARTTLS)를 전제로 하며 배포 구성은 후속 작업에서 정한다.

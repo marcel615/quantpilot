@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import { MAX_ANALYSIS_SYMBOLS, parseSymbol, type InstrumentSymbol } from '../shared/symbols';
 import type { RoutePath } from '../shared/navigation';
 import type { SymbolProps } from '../features/market/index';
-import { Analysis, Compare } from '../pages/Analysis';
+import { Analysis } from '../pages/Analysis';
 import AnalysisDemo from '../features/analysis/AnalysisDemo';
 import { Account, Login, PasswordReset, SignUp } from '../features/auth/index';
 import { Dashboard } from '../pages/Dashboard';
@@ -18,7 +18,7 @@ const screens = {
   '/market/detail': { title: '종목 상세', Screen: MarketDetail },
   '/watchlist': { title: '관심 종목', Screen: Watchlist },
   '/analysis': { title: '포트폴리오 분석', Screen: Analysis },
-  '/analysis/compare': { title: '투자 성향별 추천 비교', Screen: Compare },
+  '/analysis/compare': { title: '투자 성향별 추천 비교', Screen: Analysis },
   '/analysis/demo': { title: 'QuantPilot 분석 예제', Screen: AnalysisDemo },
   '/portfolios': { title: '내 포트폴리오', Screen: Portfolios },
   '/portfolios/plan': { title: '투자 계획 저장', Screen: InvestmentPlan },

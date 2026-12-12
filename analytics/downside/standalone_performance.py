@@ -1,19 +1,25 @@
 """Measure each candidate's own historical price performance at a fixed cutoff."""
 
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
 from .experiment import missing_dates, price_metrics
 
 
 LOOKBACK_YEARS = (3, 5)
 
 
-def years_before(day, years):
+def years_before(day: date, years: int) -> date:
     # The configured lookbacks are odd, so February 29 maps to February 28.
     if (day.month, day.day) == (2, 29):
         return day.replace(year=day.year - years, day=28)
     return day.replace(year=day.year - years)
 
 
-def evaluate_standalone(closes, days, end):
+def evaluate_standalone(
+    closes: dict[str, dict[date, Decimal]], days: list[date], end: date,
+) -> dict[str, Any]:
     windows = {}
     for years in LOOKBACK_YEARS:
         start = years_before(end, years)

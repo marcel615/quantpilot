@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any
 
 from conditions.portfolio import ConfirmedConditions
-from portfolio_risk.service import data_period, load_prices
+from portfolio_risk.service import Prices, data_period, load_prices
 
 from .metrics import ComparisonMetrics, describe, difference, evaluate
 from .scenarios import Scenario, base_positions, cash_position, comparison_symbols
@@ -23,6 +23,13 @@ def compare_portfolios(
     """
     symbols, fields = comparison_symbols(conditions, scenarios)
     prices = load_prices(symbols, conditions["period"], fields, get, today)
+    return compare_prices(conditions, scenarios, prices)
+
+
+def compare_prices(
+    conditions: ConfirmedConditions, scenarios: Sequence[Scenario], prices: Prices
+) -> dict[str, Any]:
+    """Calculate on a supplied window, including its initial close."""
     dates = [day.isoformat() for day in prices.days]
 
     def metrics_of(positions: Sequence[Any]) -> ComparisonMetrics:

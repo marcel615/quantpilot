@@ -50,7 +50,7 @@ function isDifference(value: unknown): value is Difference {
   );
 }
 
-const isPortfolio = (value: Record<string, unknown>) =>
+export const isPortfolio = (value: Record<string, unknown>) =>
   isArrayOf(value.positions, isPosition) && value.positions.length > 0 && isMetrics(value.metrics);
 
 function isMatchedCash(value: unknown) {
@@ -63,7 +63,7 @@ function isMatchedCash(value: unknown) {
 }
 
 // A scenario answers with the name and type that were sent; only a candidate carries the same-sized cash comparison.
-function isScenarioResult(value: unknown, draft: Draft) {
+export function isScenarioResult(value: unknown, draft: Pick<Draft, 'type' | 'name'>) {
   if (!isRecord(value)) return false;
   const candidate = draft.type === 'CANDIDATE';
   return (
@@ -78,15 +78,21 @@ function isScenarioResult(value: unknown, draft: Draft) {
   );
 }
 
-function isReport(value: unknown, drafts: readonly Draft[]): value is ComparisonReport {
-  if (!isRecord(value)) return false;
-  const { dataPeriod, base, scenarios } = value;
+export function isDataPeriod(dataPeriod: unknown) {
   return (
     isRecord(dataPeriod) &&
     isString(dataPeriod.startDate) &&
     isString(dataPeriod.endDate) &&
     isFiniteNumber(dataPeriod.tradingDays) &&
-    isFiniteNumber(dataPeriod.returnDays) &&
+    isFiniteNumber(dataPeriod.returnDays)
+  );
+}
+
+function isReport(value: unknown, drafts: readonly Draft[]): value is ComparisonReport {
+  if (!isRecord(value)) return false;
+  const { dataPeriod, base, scenarios } = value;
+  return (
+    isDataPeriod(dataPeriod) &&
     isRecord(base) &&
     isPortfolio(base) &&
     Array.isArray(scenarios) &&

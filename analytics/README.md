@@ -67,7 +67,7 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 ```text
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison
+python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison portfolio_recommendations
 python -m mypy
 python -m unittest discover -s tests -v
 python -m unittest discover -s verification -v
@@ -187,3 +187,17 @@ python -m downside --standalone-performance --candidates SPY IEF GLD --end 2026-
 ```
 
 JSON의 `windows`에서 기간·종목별 지표와 이력 부족 이유를 확인한다. 합성 입력 재현은 `python -m unittest discover -s verification -v`로 실행한다.
+
+## 투자 성향별 추천 검증
+
+Python 3.12에서 [IEX 일봉 수집](#iex-일봉-수집)의 자격 증명을 준비하고 `analytics/`에서 `python -m portfolio_recommendations`를 실행한다. SPY 100%의 2025년 가격으로 35개·50개 후보군에 [동일한 선정 규칙](../specs/analytics-spec.md#투자-성향별-포트폴리오-추천)을 적용한다. 시세는 저장하지 않는다. 외부 연결 없이 확인하려면 `python -m unittest discover -s tests -p test_portfolio_recommendations.py`를 실행한다.
+
+2026-12-12에 두 번 조회한 결과는 같았다. 거래일별 티커·날짜·분할조정 종가를 티커와 날짜순으로 정렬한 입력 SHA-256은 `f8bca4ecf5619559653a11e39834dee0c4503b66c38943f01c42108f05de4bcc`다. 2025-01-02부터 10-20까지 199개 일간 수익률로 선정하고 12-31까지 이후 50개 수익률로 검증했다. 표의 차이는 검증 기간 중 동일 비중 현금 대비 %p다.
+
+| 후보군 | 평가 가능 종목 | 통과 조합 | 유형 | 편입안 | 누적 수익률 차이 | 최대 낙폭 차이 |
+| --- | ---: | ---: | --- | --- | ---: | ---: |
+| 35 | 34 | 18 | 수익·균형 | GLD 20% | −0.259 | +0.115 |
+| 50 | 49 | 30 | 수익·균형 | IAU 20% | −0.260 | +0.123 |
+| 양쪽 | 각 군 위와 동일 | 각 군 위와 동일 | 안정 | IEF 20% | −0.281 | +0.094 |
+
+두 군에서 기존 종목 SPY를 제외했다. 후보군 확대 후 통과 조합은 늘었지만 같은 자산에 노출되는 유사 ETF도 포함되어 독립적인 기회 수로 볼 수 없다. 선택지가 많을수록 표본 내 우연한 우수 성과를 고를 가능성이 있다. 이후 구간의 세 유형 모두 현금 대비 수익률이 낮고 최대 낙폭이 커졌다. 고정 후보군의 생존 편향, 단일 기준 종목과 짧은 검증 기간의 한계가 있어 다른 기간의 성과를 보장하지 않는다.

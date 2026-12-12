@@ -14,18 +14,13 @@ from market_data.pipeline import OHLCV, Query, collect_mode, trading_days
 from .experiment import HOLDING, SELECTION_END, compare, input_digest
 from .holding_period import evaluate_holding_period
 from .standalone_performance import LOOKBACK_YEARS, evaluate_standalone, years_before
+from .universe import ALLOCATION_COMPARISON_CANDIDATES, EXPANDED_WEIGHT_STUDY_CANDIDATES
 from .weight_study import compare_weight_study_universes, evaluate_weight_study
 
 
 HISTORY_START = date(2016, 1, 1)
 VALIDATION_END_LIMIT = date(2026, 12, 31)
 ALLOCATION_COMPARISON_END = date(2026, 11, 24)
-ALLOCATION_COMPARISON_CANDIDATES = frozenset(("QQQ", "XLP", "XLU", "IEF", "SHY", "GLD", "UUP"))
-EXPANDED_WEIGHT_STUDY_CANDIDATES = ALLOCATION_COMPARISON_CANDIDATES.union((
-    "SPY", "VTI", "DIA", "IWM", "MDY", "EFA", "EEM", "EWJ", "XLK", "XLF",
-    "XLE", "XLV", "XLY", "XLI", "XLB", "XME", "IYR", "VNQ", "AGG", "BND",
-    "TLT", "SHV", "VGK", "VWO", "LQD", "HYG", "DBC", "SLV",
-))
 
 
 def require_completed_session(calendar, day, now):

@@ -105,6 +105,14 @@ def sample_stdev(values: Sequence[Decimal]) -> float:
 
 def max_drawdown(returns: Sequence[Decimal], dates: Sequence[str]) -> DrawdownResult:
     """Largest fall from the running peak; `dates` holds the base date, then one date per return."""
+    worst, peak, trough = drawdown_details(returns, dates)
+    return {"value": float(worst), "peakDate": peak, "troughDate": trough}
+
+
+def drawdown_details(
+    returns: Sequence[Decimal], dates: Sequence[str]
+) -> tuple[Decimal, str | None, str | None]:
+    """Keep full precision for comparisons before converting to JSON numbers."""
     value = peak = _ONE
     peak_date = dates[0]
     worst = Decimal(0)
@@ -116,11 +124,7 @@ def max_drawdown(returns: Sequence[Decimal], dates: Sequence[str]) -> DrawdownRe
         fall = _ONE - value / peak
         if fall > worst:
             worst, worst_dates = fall, (peak_date, day)
-    return {
-        "value": float(worst),
-        "peakDate": worst_dates[0],
-        "troughDate": worst_dates[1],
-    }
+    return worst, worst_dates[0], worst_dates[1]
 
 
 def crash_boundary(returns: Sequence[Decimal]) -> Decimal:

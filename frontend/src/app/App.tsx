@@ -37,12 +37,19 @@ export function App() {
     }
   }, [location, path, title]);
 
+  // Preserve the current form when switching between analysis and recommendations.
+  const comparing = path === '/analysis/compare';
   return (
     <Layout path={path} title={title} heading={heading} selectedSymbols={selectedSymbols}>
       {selection.status === 'error' && (
         <p role="status">선택 종목을 확인할 수 없습니다. 링크의 선택을 유지합니다.</p>
       )}
-      <Screen key={path} symbol={symbol} selectedSymbols={selectedSymbols} />
+      <Screen
+        key={comparing ? '/analysis' : path}
+        comparing={comparing}
+        symbol={symbol}
+        selectedSymbols={selectedSymbols}
+      />
     </Layout>
   );
 }

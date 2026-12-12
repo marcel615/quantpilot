@@ -124,7 +124,7 @@ class PortfolioComparisonControllerTest {
             () -> "http://127.0.0.1:" + catalog.getAddress().getPort() + "/database");
 
         analytics = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        analytics.createContext("/portfolio-comparison", exchange -> {
+        com.sun.net.httpserver.HttpHandler handler = exchange -> {
             try (exchange) {
                 received.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 try {
@@ -138,7 +138,9 @@ class PortfolioComparisonControllerTest {
                 exchange.sendResponseHeaders(current.status(), bytes.length);
                 exchange.getResponseBody().write(bytes);
             }
-        });
+        };
+        analytics.createContext("/portfolio-comparison", handler);
+        analytics.createContext("/portfolio-recommendations", handler);
         analytics.start();
         registry.add("quantpilot.analysis-demo-url", () -> "http://127.0.0.1:" + analytics.getAddress().getPort());
         registry.add("quantpilot.analysis-risk-timeout", () -> "8s");
@@ -159,6 +161,55 @@ class PortfolioComparisonControllerTest {
         reply.set(new Reply(200, RESULT));
         received.set(null);
         delayMillis.set(0);
+    }
+
+    private ResultActions recommend(String body) throws Exception {
+        return mvc.perform(post("/api/analysis/recommendations").contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void forwardsProfileComparisonsAndRejectsIncompleteRecommendations() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode comparison = mapper.readTree(RESULT);
+        String body = comparison.get("conditions").toString();
+        ObjectNode report = mapper.createObjectNode();
+        report.set("conditions", comparison.get("conditions"));
+        report.put("status", "OK");
+        report.set("selectionBase", comparison.get("base"));
+        report.set("validationBase", comparison.get("base"));
+        report.set("selectionPeriod", comparison.get("dataPeriod"));
+        report.set("validationPeriod", mapper.readTree("""
+            {"startDate":"2025-12-31","endDate":"2026-01-02","tradingDays":3,"returnDays":2}
+            """));
+        report.set("pools", mapper.readTree("""
+            [{"size":35,"available":30,"qualified":1},{"size":50,"available":45,"qualified":1}]
+            """));
+        ArrayNode recommendations = report.putArray("recommendations");
+        for (String profile : List.of("RETURN", "BALANCED", "STABILITY")) {
+            ObjectNode item = recommendations.addObject().put("profile", profile)
+                .put("symbol", "BLNK").put("weightPercent", 10).put("returnRank", 1).put("drawdownRank", 1);
+            ObjectNode candidate = comparison.at("/scenarios/0").deepCopy();
+            item.set("selection", candidate.put("name", profile));
+            item.putNull("validation");
+            item.set("longTerm", mapper.readTree("""
+                [{"years":3,"cumulativeReturn":0.2,"maxDrawdown":0.1},
+                 {"years":5,"cumulativeReturn":null,"maxDrawdown":null}]
+                """));
+        }
+        reply.set(new Reply(200, report.toString()));
+        recommend(body).andExpect(status().isOk())
+            .andExpect(jsonPath("$.recommendations.length()").value(3))
+            .andExpect(jsonPath("$.recommendations[1].selection.matchedCash.cashPercent").value(10));
+        assertEquals(mapper.readTree(body), mapper.readTree(received.get()));
+
+        recommendations.remove(0);
+        reply.set(new Reply(200, report.toString()));
+        recommend(body).andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("ANALYSIS_INCOMPLETE_RESULT"));
+        reply.set(new Reply(503, "{}"));
+        recommend(body).andExpect(status().isBadGateway())
+            .andExpect(jsonPath("$.code").value("ANALYSIS_DATA_SOURCE_UNAVAILABLE"));
+        recommend(body.replace("NVDA", "UNSUPPORTED")).andExpect(status().isBadRequest());
     }
 
     private ResultActions submit(String body) throws Exception {

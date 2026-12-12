@@ -11,5 +11,7 @@
 !conditions/*.py
 !portfolio_comparison/
 !portfolio_comparison/*.py
+!portfolio_recommendations/
+!portfolio_recommendations/*.py
 !portfolio_risk/
 !portfolio_risk/*.py

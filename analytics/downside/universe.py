@@ -1,0 +1,6 @@
+ALLOCATION_COMPARISON_CANDIDATES = frozenset(("QQQ", "XLP", "XLU", "IEF", "SHY", "GLD", "UUP"))
+EXPANDED_WEIGHT_STUDY_CANDIDATES = ALLOCATION_COMPARISON_CANDIDATES.union((
+    "SPY", "VTI", "DIA", "IWM", "MDY", "EFA", "EEM", "EWJ", "XLK", "XLF",
+    "XLE", "XLV", "XLY", "XLI", "XLB", "XME", "IYR", "VNQ", "AGG", "BND",
+    "TLT", "SHV", "VGK", "VWO", "LQD", "HYG", "DBC", "SLV",
+))

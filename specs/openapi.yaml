@@ -8,7 +8,7 @@ info:
 
     **인증(QP-33):** 로그인은 `SESSION` 쿠키의 서버 세션이다. 공개 API(시장 조회, 분석, 예제, 회원가입, 비밀번호 재설정, 로그인·로그아웃, CSRF 토큰)를 뺀 모든 `/api/**` 요청은 로그인이 필요하며, 비로그인 요청은 경로의 존재와 관계없이 401 `AUTH_REQUIRED`다.
     세션을 쓰는 상태 변경 요청(로그인, 로그아웃, 닉네임·비밀번호 변경, 회원 탈퇴, 그 밖의 비공개 POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보내야 하며, 없거나 다르면 403 `AUTH_CSRF_INVALID`다.
-    세션을 쓰지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`)는 CSRF 토큰 없이 호출한다. 규칙은 [인증 정책](auth-policy.md)을 따른다.
+    세션을 쓰지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`, `/api/analysis/recommendations`)는 CSRF 토큰 없이 호출한다. 규칙은 [인증 정책](auth-policy.md)을 따른다.
 paths:
   /api/market/instruments:
     get:
@@ -211,6 +211,40 @@ paths:
           description: |
             시세 공급원을 사용할 수 없음(`ANALYSIS_DATA_SOURCE_UNAVAILABLE`), Analytics를 사용할 수 없거나 완전하지 않은 응답.
             `code`는 `ANALYSIS_DATA_SOURCE_UNAVAILABLE`, `ANALYSIS_UNAVAILABLE`, `ANALYSIS_INCOMPLETE_RESULT`, `ANALYSIS_UNREADABLE_REJECTION` 중 하나다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '503': {$ref: '#/components/responses/CatalogUnavailable'}
+  /api/analysis/recommendations:
+    post:
+      summary: 투자 성향별 ETF 편입 조합 비교
+      description: |
+        세 성향의 후보·비중을 동시에 계산한다. AUTO는 기존 종목별 최소 비중, MANUAL은 기존 종목 사이의 비율을 유지한다.
+        시세 조회에 수십 초가 걸릴 수 있다. 분석 조건과 시세 오류는 위험 분석과 같은 규칙을 적용한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AnalysisConditions'}
+      responses:
+        '200':
+          description: 선정 결과 또는 적합 후보 없음·후보 데이터 부족
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecommendationReport'}
+        '400':
+          description: 조건 오류 또는 읽을 수 없는 본문
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: 기존 조합 가격 또는 거래일 부족
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '502':
+          description: 시세 공급원 또는 Analytics 장애, 불완전한 분석 응답
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
@@ -875,6 +909,70 @@ components:
           type: object
           nullable: true
           allOf: [{$ref: '#/components/schemas/ComparisonDifference'}]
+    RecommendationPeriod:
+      type: object
+      description: 첫 종가를 포함한 거래일과 해당 기간의 일간 수익률 개수
+      required: [startDate, endDate, tradingDays, returnDays]
+      properties:
+        startDate: {type: string, format: date}
+        endDate: {type: string, format: date}
+        tradingDays: {type: integer}
+        returnDays: {type: integer}
+    RecommendationReport:
+      type: object
+      required: [conditions, status, selectionPeriod, validationPeriod, selectionBase, validationBase, pools, recommendations]
+      properties:
+        conditions: {$ref: '#/components/schemas/ConfirmedAnalysisConditions'}
+        status:
+          type: string
+          enum: [OK, NO_MATCH, INSUFFICIENT_DATA]
+          description: 추천 성공, 적합 조합 없음, 선정 기간에 완전한 후보 시세가 없음
+        selectionPeriod: {$ref: '#/components/schemas/RecommendationPeriod'}
+        validationPeriod: {$ref: '#/components/schemas/RecommendationPeriod'}
+        selectionBase: {$ref: '#/components/schemas/ComparisonPortfolio'}
+        validationBase: {$ref: '#/components/schemas/ComparisonPortfolio'}
+        pools:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: object
+            required: [size, available, qualified]
+            properties:
+              size: {type: integer, enum: [35, 50]}
+              available: {type: integer, description: 기존 종목 제외 후 선정 기간 가격이 완전한 종목 수}
+              qualified: {type: integer, description: 선정 조건 통과 종목·비중 조합 수}
+        recommendations:
+          type: array
+          description: OK일 때 수익 추구형·균형형·안정 추구형 순서로 세 개, 그 외에는 빈 배열
+          maxItems: 3
+          items:
+            type: object
+            required: [profile, symbol, weightPercent, returnRank, drawdownRank, selection, validation, longTerm]
+            properties:
+              profile: {type: string, enum: [RETURN, BALANCED, STABILITY]}
+              symbol: {type: string}
+              weightPercent: {type: integer, enum: [10, 15, 20]}
+              returnRank: {type: integer, minimum: 1}
+              drawdownRank: {type: integer, minimum: 1}
+              selection: {$ref: '#/components/schemas/ComparisonScenarioResult'}
+              validation:
+                description: 동일 ETF·비중의 이후 성과. 검증 시세 누락 시 null
+                type: object
+                nullable: true
+                allOf: [{$ref: '#/components/schemas/ComparisonScenarioResult'}]
+              longTerm:
+                type: array
+                description: 선정 종료일 기준 ETF 자체 주가 성과. 기간별 데이터 부족 시 두 지표 모두 null
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: object
+                  required: [years, cumulativeReturn, maxDrawdown]
+                  properties:
+                    years: {type: integer, enum: [3, 5]}
+                    cumulativeReturn: {type: number, nullable: true}
+                    maxDrawdown: {type: number, nullable: true}
     PortfolioComparisonReport:
       type: object
       description: |
