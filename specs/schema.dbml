@@ -1,4 +1,5 @@
 // QuantPilot 데이터 모델. 현재는 회원가입(QP-32)과 비밀번호 재설정(QP-34)에 쓰는 테이블만 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
+// 회원 탈퇴(QP-35)는 users 행을 삭제한다. 사용자 데이터를 저장하는 테이블은 users(id)를 ON DELETE CASCADE 외래 키로 참조해 같은 삭제로 지워지게 한다.
 // 스키마는 PostgreSQL의 `quantpilot` 스키마이며 Flyway 마이그레이션(backend/src/main/resources/db/migration)이 원본이다.
 
 Project quantpilot {
@@ -13,7 +14,7 @@ Table quantpilot.users {
   password_hash varchar(60) [not null, note: 'BCrypt 해시']
   created_at timestamptz [not null]
 
-  Note: '가입한 계정. 이메일 유일 제약이 동시 가입의 마지막 방어선이다.'
+  Note: '가입한 계정. 이메일 유일 제약이 동시 가입의 마지막 방어선이다. 탈퇴(QP-35)하면 행을 즉시 삭제하고 아무것도 보존하지 않으므로 같은 이메일로 다시 가입할 수 있다.'
 }
 
 Table quantpilot.email_verifications {
@@ -33,5 +34,5 @@ Table quantpilot.email_verifications {
     token_hash [unique, name: 'uq_email_verifications_token_hash', note: 'WHERE token_hash IS NOT NULL']
   }
 
-  Note: '이메일·목적별 인증번호 발급 기록(V3에서 signup_verifications의 이름을 바꾸고 purpose를 추가했다). 가입 또는 재설정에 성공하면 해당 이메일·목적의 기록을 삭제하고, 하루가 지난 기록은 같은 이메일·목적의 다음 발급 때 삭제한다.'
+  Note: '이메일·목적별 인증번호 발급 기록(V3에서 signup_verifications의 이름을 바꾸고 purpose를 추가했다). 가입 또는 재설정에 성공하면 해당 이메일·목적의 기록을 삭제하고, 하루가 지난 기록은 같은 이메일·목적의 다음 발급 때 삭제한다. 계정이 탈퇴하면 그 이메일의 모든 목적의 기록을 삭제한다.'
 }

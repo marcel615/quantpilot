@@ -385,6 +385,10 @@ button.secondary-button {
 
 button.secondary-button:hover { background: #e0eee7; }
 
+button.danger-button { background: #a02b28; }
+
+button.danger-button:hover { background: #82211f; }
+
 .auth-check {
   display: flex;
   gap: .5rem;

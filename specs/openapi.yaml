@@ -7,7 +7,7 @@ info:
     Spring MVC가 처리하는 모든 오류 응답은 `application/json`의 `ErrorResponse`(`code`, `message`, `errors`) 하나로 통일한다. HTTP 상태는 응답 상태로만 제공한다.
 
     **인증(QP-33):** 로그인은 `SESSION` 쿠키의 서버 세션이다. 공개 API(시장 조회, 분석, 예제, 회원가입, 비밀번호 재설정, 로그인·로그아웃, CSRF 토큰)를 뺀 모든 `/api/**` 요청은 로그인이 필요하며, 비로그인 요청은 경로의 존재와 관계없이 401 `AUTH_REQUIRED`다.
-    세션을 쓰는 상태 변경 요청(로그인, 로그아웃, 닉네임·비밀번호 변경, 그 밖의 비공개 POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보내야 하며, 없거나 다르면 403 `AUTH_CSRF_INVALID`다.
+    세션을 쓰는 상태 변경 요청(로그인, 로그아웃, 닉네임·비밀번호 변경, 회원 탈퇴, 그 밖의 비공개 POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보내야 하며, 없거나 다르면 403 `AUTH_CSRF_INVALID`다.
     세션을 쓰지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`)는 CSRF 토큰 없이 호출한다. 규칙은 [인증 정책](auth-policy.md)을 따른다.
 paths:
   /api/market/instruments:
@@ -519,7 +519,7 @@ paths:
       summary: 비밀번호 변경
       description: |
         현재 비밀번호를 확인한 뒤 새 비밀번호(BCrypt 해시)로 바꾼다. 새 비밀번호는 가입 규칙을 따르며 현재 비밀번호와 달라야 한다(`newPassword` 필드 오류).
-        현재 비밀번호가 틀리면 400 `AUTH_CURRENT_PASSWORD_INVALID`이고, 같은 계정이 15분 안에 5번 틀리면 이후에는 맞아도 429 `AUTH_PASSWORD_CHANGE_TOO_MANY_ATTEMPTS`로 거절한다(성공하면 횟수를 지운다).
+        현재 비밀번호가 틀리면 400 `AUTH_CURRENT_PASSWORD_INVALID`이고, 같은 계정이 15분 안에 5번 틀리면(회원 탈퇴의 실패와 함께 센다) 이후에는 맞아도 429 `AUTH_PASSWORD_CHANGE_TOO_MANY_ATTEMPTS`로 거절한다(성공하면 횟수를 지운다).
         성공하면 **이 요청의 세션은 새 세션 ID로 유지하고 같은 사용자의 다른 모든 기기 세션을 끝낸다**. Spring `postgres` 프로필에서만 제공한다.
       security:
         - session: []
@@ -542,6 +542,38 @@ paths:
         '403': {$ref: '#/components/responses/CsrfInvalid'}
         '429':
           description: 현재 비밀번호 확인 실패 한도 초과. `code`는 `AUTH_PASSWORD_CHANGE_TOO_MANY_ATTEMPTS`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/auth/me/withdrawal:
+    post:
+      summary: 회원 탈퇴(QP-35)
+      description: |
+        현재 비밀번호를 확인한 뒤 세션 사용자의 계정과 그 이메일의 모든 인증 기록을 즉시 삭제한다. 보존하는 데이터는 없으며 같은 이메일로 바로 다시 가입할 수 있다(새 사용자 ID).
+        현재 비밀번호가 틀리면 400 `AUTH_CURRENT_PASSWORD_INVALID`다. 실패 횟수는 비밀번호 변경과 함께 세며 같은 계정이 15분 안에 5번 틀리면 이후에는 맞아도 429 `AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS`로 거절한다.
+        성공하면 **현재 세션을 포함한 그 사용자의 모든 기기 세션을 끝내고** `SESSION`·`XSRF-TOKEN` 쿠키를 지운다. 계정이 이미 없으면(다른 기기에서 탈퇴 등) 세션을 끝내고 401이다. 규칙은 [인증 정책](auth-policy.md#회원-탈퇴)을 따른다. Spring `postgres` 프로필에서만 제공한다.
+      security:
+        - session: []
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithdrawalRequest'}
+      responses:
+        '204':
+          description: 계정을 삭제하고 모든 기기 세션을 끝냈다.
+        '400':
+          description: 입력 오류(`REQUEST_INVALID`의 `password` 필드, `REQUEST_BODY_UNREADABLE`) 또는 현재 비밀번호 불일치(`AUTH_CURRENT_PASSWORD_INVALID`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/CsrfInvalid'}
+        '429':
+          description: 현재 비밀번호 확인 실패 한도 초과(비밀번호 변경과 함께 센다). `code`는 `AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS`다.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
@@ -1000,6 +1032,16 @@ components:
           type: string
           format: password
           description: 8~64자이며 영문자와 숫자를 각각 포함한다. UTF-8로 72바이트를 넘을 수 없다. 현재 비밀번호와 달라야 한다.
+    WithdrawalRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 64
+          description: 현재 비밀번호. UTF-8로 72바이트를 넘을 수 없다.
     SignUpResponse:
       type: object
       required: [id, email, nickname]

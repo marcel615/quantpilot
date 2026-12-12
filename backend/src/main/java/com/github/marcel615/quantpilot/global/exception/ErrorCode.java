@@ -55,6 +55,8 @@ public enum ErrorCode {
         "현재 비밀번호가 올바르지 않습니다."),
     PASSWORD_CHANGE_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_PASSWORD_CHANGE_TOO_MANY_ATTEMPTS",
         "현재 비밀번호를 여러 번 잘못 입력했습니다. 잠시 후(최대 15분) 다시 시도해 주세요."),
+    WITHDRAWAL_TOO_MANY_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS",
+        "현재 비밀번호를 여러 번 잘못 입력했습니다. 잠시 후(최대 15분) 다시 시도해 주세요."),
     EMAIL_DELIVERY_FAILED(HttpStatus.BAD_GATEWAY, "AUTH_EMAIL_DELIVERY_FAILED",
         "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SERVER_INTERNAL_ERROR",

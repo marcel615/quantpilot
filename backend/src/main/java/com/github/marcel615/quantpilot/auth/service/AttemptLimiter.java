@@ -22,7 +22,11 @@ public class AttemptLimiter {
     public static final String LOGIN_FAILURES_BY_IP = "quantpilot:auth:login-failures:ip:";
     public static final String SIGNUP_CODES_BY_IP = "quantpilot:auth:signup-codes:ip:";
     public static final String PASSWORD_RESET_CODES_BY_IP = "quantpilot:auth:password-reset-codes:ip:";
-    public static final String PASSWORD_CHANGE_FAILURES_BY_USER = "quantpilot:auth:password-change-failures:user:";
+    /**
+     * Wrong current passwords of one account, counted together for every change that asks for it (password change and
+     * withdrawal) so that switching between them gives no extra guesses. The key keeps its first name.
+     */
+    public static final String CURRENT_PASSWORD_FAILURES_BY_USER = "quantpilot:auth:password-change-failures:user:";
 
     // Incrementing and starting the expiry in one script never leaves a counter without an expiry.
     private static final RedisScript<Long> RECORD = RedisScript.of("""

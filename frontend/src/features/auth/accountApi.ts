@@ -19,3 +19,14 @@ export async function changePassword(
 ) {
   return sendForNothing('PUT', '/api/auth/me/password', body, signal, await csrfHeaders(signal));
 }
+
+// Deletes the account of the session after the current password is confirmed; every device is signed out.
+export async function withdraw(password: string, signal: AbortSignal) {
+  return sendForNothing(
+    'POST',
+    '/api/auth/me/withdrawal',
+    { password },
+    signal,
+    await csrfHeaders(signal),
+  );
+}

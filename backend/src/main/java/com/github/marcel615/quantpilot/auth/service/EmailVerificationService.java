@@ -117,6 +117,18 @@ public class EmailVerificationService {
         verifications.deleteAllByEmailAndPurpose(email, purpose);
     }
 
+    /**
+     * Deletes every record of the email, of every purpose, when its account is deleted. Call it inside the
+     * transaction that deletes the account, before the account row: it waits for a password reset of the email that
+     * is running, so the reset cannot change the account while it is deleted, and a later reset finds no account.
+     *
+     * <p>A signup needs no lock here, because no signup code is issued for an email while it has an account.
+     */
+    public void forget(String email) {
+        verifications.lock(VerificationPurpose.PASSWORD_RESET.name(), email);
+        verifications.deleteAllByEmail(email);
+    }
+
     private Issued issue(VerificationPurpose purpose, String email, String code) {
         Instant now = clock.instant();
         verifications.lock(purpose.name(), email);

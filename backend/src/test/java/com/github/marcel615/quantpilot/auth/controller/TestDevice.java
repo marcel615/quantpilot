@@ -54,6 +54,11 @@ class TestDevice {
             .content(json.writeValueAsString(Map.of("currentPassword", currentPassword, "newPassword", newPassword))));
     }
 
+    ResultActions withdraw(String password) throws Exception {
+        return sendWithToken(post("/api/auth/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("password", password))));
+    }
+
     /** Sends a state-changing request, first fetching a CSRF token like the React client does. */
     ResultActions sendWithToken(MockHttpServletRequestBuilder request) throws Exception {
         if (!has("XSRF-TOKEN")) {

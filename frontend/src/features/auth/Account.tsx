@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Action, Card } from '../../shared/Panel';
-import { changeNickname, changePassword } from './accountApi';
+import { changeNickname, changePassword, withdraw } from './accountApi';
 import { useAuth, useFreshAuth } from './AuthContext';
 import { Field } from './Field';
 import { splitFieldErrors } from './fieldErrors';
@@ -10,10 +10,26 @@ import { useSubmission } from './useSubmission';
 
 const GENERAL_FAILURE = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
 
-// The signed-in user's own account: the profile, the nickname and the password.
+// The signed-in user's own account: the profile, the nickname, the password and the withdrawal.
 export default function Account() {
   const { auth, refresh } = useFreshAuth();
+  // The withdrawal signs the user out, so its result is shown instead of the signed-out screen.
+  const [withdrawn, setWithdrawn] = useState(false);
 
+  if (withdrawn) {
+    return (
+      <Card title="회원 탈퇴 완료">
+        <p role="status">
+          탈퇴가 완료되었습니다. 계정과 개인 데이터를 삭제했고 모든 기기에서 로그아웃되었습니다.
+        </p>
+        <p>같은 이메일로 다시 가입할 수 있습니다.</p>
+        <div className="actions">
+          <Action to="/">대시보드로 이동</Action>
+          <Action to="/signup">이메일로 회원가입</Action>
+        </div>
+      </Card>
+    );
+  }
   if (auth.status === 'checking') {
     return (
       <Card title="계정">
@@ -46,6 +62,7 @@ export default function Account() {
     <>
       <NicknameForm user={auth.user} />
       <PasswordForm />
+      <WithdrawalForm onWithdrawn={() => setWithdrawn(true)} />
     </>
   );
 }
@@ -232,6 +249,100 @@ function PasswordForm() {
         현재 비밀번호가 기억나지 않으면 로그아웃한 뒤 <a href="#/password-reset">비밀번호 재설정</a>
         을 이용하세요.
       </p>
+    </section>
+  );
+}
+
+type WithdrawalFields = Partial<Record<'password' | 'agreed', string>>;
+
+function WithdrawalForm({ onWithdrawn }: { onWithdrawn: () => void }) {
+  const { signedOut } = useAuth();
+  const { submitting, run } = useSubmission();
+  const [password, setPassword] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [errors, setErrors] = useState<WithdrawalFields>({});
+  const [notice, setNotice] = useState('');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const problems: WithdrawalFields = {
+      password: password === '' ? '현재 비밀번호를 입력해 주세요.' : undefined,
+      agreed: agreed ? undefined : '탈퇴하면 되돌릴 수 없다는 안내를 확인해 주세요.',
+    };
+    setNotice('');
+    setErrors(problems);
+    if (problems.password || problems.agreed) return;
+    const outcome = await run((signal) => withdraw(password, signal));
+    if (!outcome) return;
+    if (outcome.status === 'ok') {
+      onWithdrawn();
+      signedOut();
+      return;
+    }
+    if (outcome.status === 'rejected' && outcome.code === 'AUTH_REQUIRED') {
+      signedOut();
+      return;
+    }
+    if (outcome.status === 'failed') {
+      setNotice(outcome.message ?? GENERAL_FAILURE);
+      return;
+    }
+    if (outcome.code === 'AUTH_CURRENT_PASSWORD_INVALID') {
+      setErrors({ password: outcome.message });
+      return;
+    }
+    const { fields, rest } = splitFieldErrors(outcome.errors, ['password'] as const);
+    setErrors(fields);
+    setNotice(fields.password && rest.length === 0 ? '' : (rest[0] ?? outcome.message));
+  }
+
+  return (
+    <section className="panel auth-form">
+      <h2>회원 탈퇴</h2>
+      <p>
+        탈퇴하면 계정(이메일·닉네임·비밀번호)과 이 계정의 개인 데이터를 바로 삭제하며 되돌릴 수
+        없습니다. 모든 기기에서 로그아웃되고, 같은 이메일로 다시 가입하면 새 계정이 됩니다.
+      </p>
+      <form noValidate onSubmit={(event) => void submit(event)}>
+        <Field id="withdrawal-password" label="현재 비밀번호 (본인 확인)" error={errors.password}>
+          <input
+            id="withdrawal-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            disabled={submitting}
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? 'withdrawal-password-error' : undefined}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </Field>
+        <div>
+          <label className="auth-check">
+            <input
+              type="checkbox"
+              checked={agreed}
+              disabled={submitting}
+              aria-invalid={errors.agreed ? true : undefined}
+              aria-describedby={errors.agreed ? 'withdrawal-agreed-error' : undefined}
+              onChange={(event) => setAgreed(event.target.checked)}
+            />
+            계정과 개인 데이터가 삭제되며 되돌릴 수 없음을 확인했습니다
+          </label>
+          {errors.agreed && (
+            <p id="withdrawal-agreed-error" role="alert" className="field-error">
+              {errors.agreed}
+            </p>
+          )}
+        </div>
+        {notice && (
+          <p role="alert" className="field-error">
+            {notice}
+          </p>
+        )}
+        <button type="submit" className="danger-button" disabled={submitting}>
+          {submitting ? '탈퇴 처리 중…' : '회원 탈퇴'}
+        </button>
+      </form>
     </section>
   );
 }

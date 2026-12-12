@@ -198,3 +198,94 @@ it('asks to sign in when nobody is signed in', async () => {
   expect(await screen.findByText('로그인하면 내 정보를 확인하고 바꿀 수 있습니다.')).toBeTruthy();
   expect(screen.getByRole('link', { name: '로그인' })).toBeTruthy();
 });
+
+it('withdraws after the password and the confirmation, then shows the result signed out', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.type(await screen.findByLabelText('현재 비밀번호 (본인 확인)'), 'Passw0rd-secret');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+
+  expect(await screen.findByText(/탈퇴가 완료되었습니다/)).toBeTruthy();
+  expect(screen.getByText('사이드바: 비로그인')).toBeTruthy();
+  expect(screen.getByRole('link', { name: '이메일로 회원가입' })).toBeTruthy();
+  const { path, init, body } = callOf(fetchMock, 1);
+  expect(path).toBe('/api/auth/me/withdrawal');
+  expect(init.method).toBe('POST');
+  expect(body).toEqual({ password: 'Passw0rd-secret' });
+  expect((init.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('token-1');
+});
+
+it('asks for the password and the confirmation before sending a withdrawal', async () => {
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json(alice));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.click(await screen.findByRole('button', { name: '회원 탈퇴' }));
+
+  expect(await screen.findByText('탈퇴하면 되돌릴 수 없다는 안내를 확인해 주세요.')).toBeTruthy();
+  expect(
+    (screen.getByLabelText('현재 비밀번호 (본인 확인)') as HTMLInputElement).getAttribute(
+      'aria-invalid',
+    ),
+  ).toBe('true');
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the account screen when the withdrawal password is wrong or limited', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(
+      apiError(400, 'AUTH_CURRENT_PASSWORD_INVALID', '현재 비밀번호가 올바르지 않습니다.'),
+    )
+    .mockResolvedValueOnce(
+      apiError(
+        429,
+        'AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS',
+        '현재 비밀번호를 여러 번 잘못 입력했습니다. 잠시 후(최대 15분) 다시 시도해 주세요.',
+      ),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  const input = await screen.findByLabelText('현재 비밀번호 (본인 확인)');
+  await user.type(input, 'Wrong-pass1');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+
+  expect(await screen.findByText('현재 비밀번호가 올바르지 않습니다.')).toBeTruthy();
+  expect((input as HTMLInputElement).value).toBe('Wrong-pass1');
+  expect(screen.getByText('사이드바: 앨리스')).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+  expect(await screen.findByText(/여러 번 잘못 입력했습니다/)).toBeTruthy();
+  expect(screen.getByText('사이드바: 앨리스')).toBeTruthy();
+});
+
+it('says to try again when the withdrawal fails on the server', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(
+      apiError(500, 'SERVER_INTERNAL_ERROR', '서버에서 요청을 처리하지 못했습니다.'),
+    );
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.type(await screen.findByLabelText('현재 비밀번호 (본인 확인)'), 'Passw0rd-secret');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+
+  expect(await screen.findByText('서버에서 요청을 처리하지 못했습니다.')).toBeTruthy();
+  expect(screen.getByText('사이드바: 앨리스')).toBeTruthy();
+});
