@@ -10,7 +10,7 @@ export type ConditionsOutcome =
 // Error codes whose `errors` tell the user which input to fix.
 const INPUT_ERROR_CODES = ['ANALYSIS_INVALID_CONDITIONS', 'REQUEST_BODY_UNREADABLE'];
 
-function isConfirmed(value: unknown): value is Confirmed {
+export function isConfirmed(value: unknown): value is Confirmed {
   if (!isRecord(value) || !isArrayOf(value.symbols, isString)) return false;
   const { symbols } = value;
   return (

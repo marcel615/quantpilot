@@ -34,7 +34,8 @@ public class SecurityConfig {
         "/api/auth/password-reset/**",
         "/api/analysis/conditions",
         "/api/analysis/risk",
-        "/api/analysis/comparison"
+        "/api/analysis/comparison",
+        "/api/analysis/recommendations"
     };
 
     @Bean

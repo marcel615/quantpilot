@@ -1,6 +1,6 @@
 
 [tool.mypy]
 python_version = "3.12"
-files = ["analysis_demo.py", "analysis_service", "conditions", "market_data/sample.py", "portfolio_risk/metrics.py", "portfolio_comparison/metrics.py", "portfolio_comparison/scenarios.py", "portfolio_comparison/service.py"]
+files = ["analysis_demo.py", "analysis_service", "conditions", "market_data/sample.py", "portfolio_risk/metrics.py", "portfolio_comparison/metrics.py", "portfolio_comparison/scenarios.py", "portfolio_comparison/service.py", "portfolio_recommendations"]
 strict = true
 follow_imports = "silent"

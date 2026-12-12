@@ -11,6 +11,7 @@ from typing import Any, Callable
 from conditions.portfolio import ConditionError, InvalidConditions, resolve_conditions
 from portfolio_comparison.scenarios import parse_scenarios
 from portfolio_comparison.service import compare_portfolios
+from portfolio_recommendations.service import recommend
 from portfolio_risk.service import (
     DataSourceUnavailable,
     InsufficientData,
@@ -21,7 +22,12 @@ from portfolio_risk.service import (
 from .demo import synthetic_price_metrics
 
 MAX_BODY_BYTES = 64 * 1024
-POST_PATHS = ("/portfolio-conditions", "/portfolio-risk", "/portfolio-comparison")
+POST_PATHS = (
+    "/portfolio-conditions",
+    "/portfolio-risk",
+    "/portfolio-comparison",
+    "/portfolio-recommendations",
+)
 
 
 class AnalysisDemoHandler(BaseHTTPRequestHandler):
@@ -52,6 +58,11 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.OK, resolve_conditions(payload, today))
             elif self.path == "/portfolio-risk":
                 self.analyze_risk(payload, today)
+            elif self.path == "/portfolio-recommendations":
+                conditions = resolve_conditions(payload, today)
+                self.send_priced(
+                    lambda: recommend(conditions, self.price_reader(), new_york_today())
+                )
             else:
                 self.compare(payload, today)
         except InvalidConditions as invalid:

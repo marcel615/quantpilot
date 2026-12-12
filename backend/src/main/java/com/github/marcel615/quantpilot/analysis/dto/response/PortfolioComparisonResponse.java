@@ -82,10 +82,13 @@ public record PortfolioComparisonResponse(
     }
 
     private static boolean scenarioComplete(ScenarioResult item, ComparisonScenarioRequest requested) {
-        if (item == null || requested == null || item.name() == null || requested.name() == null
-            || !trimmed(item.name()).equals(trimmed(requested.name()))
-            || !Objects.equals(item.type(), requested.type())
-            || !portfolioComplete(item.positions(), item.metrics()) || !differenceComplete(item.versusBase())) {
+        return item != null && requested != null && item.name() != null && requested.name() != null
+            && trimmed(item.name()).equals(trimmed(requested.name()))
+            && Objects.equals(item.type(), requested.type()) && completeResult(item);
+    }
+
+    static boolean completeResult(ScenarioResult item) {
+        if (!portfolioComplete(item.positions(), item.metrics()) || !differenceComplete(item.versusBase())) {
             return false;
         }
         if (!CANDIDATE.equals(item.type())) {
@@ -101,7 +104,7 @@ public record PortfolioComparisonResponse(
         return name.replaceAll("^[\\p{Z}\\s\\u0085]+|[\\p{Z}\\s\\u0085]+$", "");
     }
 
-    private static boolean portfolioComplete(List<Position> positions, Metrics metrics) {
+    static boolean portfolioComplete(List<Position> positions, Metrics metrics) {
         return positions != null && !positions.isEmpty()
             && positions.stream().allMatch(item -> item != null && item.kind() != null && item.weightPercent() != null)
             && metrics != null && metrics.cumulativeReturn() != null && metrics.annualizedVolatility() != null

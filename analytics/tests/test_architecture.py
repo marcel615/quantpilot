@@ -11,8 +11,12 @@ DEPENDENCIES = {
         "analysis_service",
         "conditions",
         "downside",
+        "portfolio_recommendations",
         "portfolio_comparison",
         "portfolio_risk",
+    },
+    "portfolio_recommendations": {
+        "portfolio_recommendations", "downside", "market_data", "conditions", "portfolio_risk", "portfolio_comparison",
     },
     "conditions": {"conditions"},
     "market_data": {"market_data"},

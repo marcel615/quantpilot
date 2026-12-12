@@ -167,7 +167,7 @@ export function PortfolioComparison({ confirmed }: { confirmed: Confirmed }) {
               '성과 비교를 하지 못했습니다. 서비스 상태를 확인하고 다시 시도하세요.'}
           </p>
         )}
-        {state.status === 'loaded' && <Report report={state.report} />}
+        {state.status === 'loaded' && <ComparisonResults report={state.report} />}
       </div>
     </section>
   );
@@ -349,7 +349,7 @@ function drawdownText(metrics: Metrics) {
     : percent.format(value);
 }
 
-function Report({ report }: { report: ComparisonReport }) {
+export function ComparisonResults({ report }: { report: ComparisonReport }) {
   const { dataPeriod, base, scenarios } = report;
   return (
     <div className="risk-report">

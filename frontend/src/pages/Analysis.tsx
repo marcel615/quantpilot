@@ -12,7 +12,10 @@ import {
 import { selectionPath } from '../shared/navigation';
 import { AnalysisConditions } from '../features/analysis/AnalysisConditions';
 
-export function Analysis({ selectedSymbols }: SymbolProps) {
+export function Analysis({
+  selectedSymbols,
+  comparing = false,
+}: SymbolProps & { comparing?: boolean }) {
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
   const [offset, setOffset] = useState(0);
@@ -133,40 +136,21 @@ export function Analysis({ selectedSymbols }: SymbolProps) {
           </dd>
         </div>
       </dl>
-      <AnalysisConditions selectedSymbols={selectedSymbols} />
+      <AnalysisConditions selectedSymbols={selectedSymbols} comparing={comparing} />
       <div className="actions">
-        <Action to={selectionPath('/analysis/compare', selectedSymbols)}>
-          투자 성향별 비교 화면 보기
-        </Action>
+        {comparing ? (
+          <>
+            <a href={'#' + selectionPath('/analysis', selectedSymbols)}>분석 조건으로 돌아가기</a>
+            <Action to="/portfolios/plan">투자 계획 저장 화면 보기</Action>
+          </>
+        ) : (
+          <Action to={selectionPath('/analysis/compare', selectedSymbols)}>
+            투자 성향별 비교 화면 보기
+          </Action>
+        )}
         <a href={'#' + selectionPath('/market', selectedSymbols)}>종목 목록</a>
         <a href="#/analysis/demo">합성 분석 예제</a>
       </div>
     </Card>
-  );
-}
-
-export function Compare({ selectedSymbols }: SymbolProps) {
-  return (
-    <>
-      {selectedSymbols.length > 0 && <p>분석 대상 {selectedSymbols.join(', ')}</p>}
-      <p className="intro">
-        비교 화면 예시입니다. 추천 조합과 성과 지표는 분석 기능 연결 후 표시됩니다.
-      </p>
-      <div className="cards">
-        <Card title="수익 추구형">
-          <p>수익성을 우선해 검토하는 조합입니다.</p>
-        </Card>
-        <Card title="균형형">
-          <p>수익성과 하락 방어력을 함께 검토하는 조합입니다.</p>
-        </Card>
-        <Card title="안정 추구형">
-          <p>하락 위험 감소를 우선해 검토하는 조합입니다.</p>
-        </Card>
-      </div>
-      <div className="actions">
-        <Action to="/portfolios/plan">투자 계획 저장 화면 보기</Action>
-        <a href={'#' + selectionPath('/analysis', selectedSymbols)}>분석 조건으로 돌아가기</a>
-      </div>
-    </>
   );
 }

@@ -1,6 +1,8 @@
 """Read Alpaca Paper calendar and IEX stock bars."""
 
-from datetime import datetime, time
+from collections.abc import Callable
+from datetime import date, datetime, time
+from typing import Any
 from decimal import Decimal
 from http.client import HTTPException
 import json
@@ -65,7 +67,7 @@ def read_json(body, context):
         raise DataError(f"{context}: invalid JSON") from None
 
 
-def fetch_calendar(get, start, end):
+def fetch_calendar(get: Callable[[str, dict[str, Any]], str], start: date, end: date) -> tuple[str, Any]:
     try:
         body = get(CALENDAR_URL, {"start": start, "end": end, "date_type": "TRADING"})
     except DataError as error:
