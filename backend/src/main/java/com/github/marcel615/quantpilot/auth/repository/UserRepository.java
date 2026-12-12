@@ -4,8 +4,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.github.marcel615.quantpilot.auth.entity.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,8 +15,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByEmail(String email);
 
-    /** @return the number of deleted rows, 0 when the account was already deleted */
-    @Modifying
-    @Query("delete from User u where u.id = :id")
-    int deleteAccount(@Param("id") UUID id);
+    /**
+     * Reads the account and locks its row until the transaction ends, so the changes of one account (nickname,
+     * password, withdrawal) run one after another and see each other's result.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") UUID id);
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { Action, Card } from '../../shared/Panel';
 import { changeNickname, changePassword, withdraw } from './accountApi';
 import { useAuth, useFreshAuth } from './AuthContext';
@@ -59,11 +59,13 @@ export default function Account() {
     );
   }
   return (
-    <>
+    // Keyed by the user, so a session that changed to another user (e.g. in another tab) starts with empty forms
+    // instead of the inputs and confirmation of the previous user.
+    <Fragment key={auth.user.id}>
       <NicknameForm user={auth.user} />
       <PasswordForm />
       <WithdrawalForm onWithdrawn={() => setWithdrawn(true)} />
-    </>
+    </Fragment>
   );
 }
 

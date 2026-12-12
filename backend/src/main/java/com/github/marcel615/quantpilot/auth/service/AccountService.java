@@ -23,6 +23,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>A wrong current password is counted per account before it is checked, like a login failure, so that a stolen
  * session cannot be used to guess the password. The password change and the withdrawal share that count.
+ *
+ * <p>Every change reads the account with a row lock, so changes of one account run one after another: a change that
+ * waited for a withdrawal finds no account instead of writing to a deleted row, and a withdrawal that waited for a
+ * password change checks the new password.
  */
 @Service
 @Profile("postgres")
@@ -37,7 +41,7 @@ public class AccountService {
 
     /** @return the updated account, or empty when the account of the session no longer exists */
     public Optional<User> changeNickname(AuthenticatedUser principal, String nickname) {
-        return Optional.ofNullable(transactions.execute(status -> users.findById(principal.id()).map(user -> {
+        return Optional.ofNullable(transactions.execute(status -> users.findByIdForUpdate(principal.id()).map(user -> {
             user.changeNickname(nickname);
             return user;
         }).orElse(null)));
@@ -54,7 +58,7 @@ public class AccountService {
             throw new BusinessException(ErrorCode.PASSWORD_CHANGE_TOO_MANY_ATTEMPTS);
         }
         Boolean changed = transactions.execute(status -> {
-            Optional<User> found = users.findById(principal.id());
+            Optional<User> found = users.findByIdForUpdate(principal.id());
             if (found.isEmpty()) {
                 return false;
             }
@@ -90,7 +94,11 @@ public class AccountService {
             throw new BusinessException(ErrorCode.WITHDRAWAL_TOO_MANY_ATTEMPTS);
         }
         Boolean deleted = transactions.execute(status -> {
-            Optional<User> found = users.findById(principal.id());
+            // Locked before the account is read: a password reset of the email that is running commits first, so the
+            // check below sees its new password, and a second withdrawal finds no account and deletes nothing. The
+            // email of the session is the account's, because an email never changes.
+            verification.lockForAccountDeletion(principal.email());
+            Optional<User> found = users.findByIdForUpdate(principal.id());
             if (found.isEmpty()) {
                 return false;
             }
@@ -99,8 +107,8 @@ public class AccountService {
                 throw new BusinessException(ErrorCode.CURRENT_PASSWORD_INVALID);
             }
             verification.forget(user.getEmail());
-            // Two withdrawals of one account may both pass the check above; the second one deletes nothing.
-            return users.deleteAccount(user.getId()) == 1;
+            users.delete(user);
+            return true;
         });
         if (!Boolean.TRUE.equals(deleted)) {
             return false;

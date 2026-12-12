@@ -289,3 +289,30 @@ it('says to try again when the withdrawal fails on the server', async () => {
   expect(await screen.findByText('서버에서 요청을 처리하지 못했습니다.')).toBeTruthy();
   expect(screen.getByText('사이드바: 앨리스')).toBeTruthy();
 });
+
+it('clears the forms when the session changes to another user', async () => {
+  const bob = { id: 'u-2', email: 'bob@example.com', nickname: '밥' };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(Response.json(bob));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.type(await screen.findByLabelText('현재 비밀번호 (본인 확인)'), 'Passw0rd-secret');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.type(screen.getByLabelText('현재 비밀번호'), 'Passw0rd-secret');
+
+  // The tab comes back into view after another user signed in elsewhere in the same browser.
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  expect(await screen.findByText('사이드바: 밥')).toBeTruthy();
+  expect(screen.getByText('bob@example.com')).toBeTruthy();
+  expect((screen.getByLabelText('현재 비밀번호 (본인 확인)') as HTMLInputElement).value).toBe('');
+  expect(
+    (screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }) as HTMLInputElement)
+      .checked,
+  ).toBe(false);
+  expect((screen.getByLabelText('현재 비밀번호') as HTMLInputElement).value).toBe('');
+});

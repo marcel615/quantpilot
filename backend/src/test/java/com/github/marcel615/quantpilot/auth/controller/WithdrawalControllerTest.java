@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
@@ -16,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,6 +27,7 @@ import com.github.marcel615.quantpilot.auth.controller.SignUpControllerTest.Muta
 import com.github.marcel615.quantpilot.auth.entity.User;
 import com.github.marcel615.quantpilot.auth.repository.UserRepository;
 import com.github.marcel615.quantpilot.auth.service.AttemptLimiter;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,6 +56,7 @@ import org.springframework.session.Session;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -103,6 +108,9 @@ class WithdrawalControllerTest {
     private JdbcTemplate jdbc;
 
     @Autowired
+    private DataSource dataSource;
+
+    @Autowired
     private UserRepository users;
 
     @Autowired
@@ -136,16 +144,21 @@ class WithdrawalControllerTest {
     void deletesTheAccountAndEndsEverySession(CapturedOutput output) throws Exception {
         TestDevice laptop = signedIn(EMAIL);
         TestDevice phone = signedIn(EMAIL);
+        String laptopSession = laptop.sessionId();
+        String phoneSession = phone.sessionId();
         resetCode(EMAIL);
         assertThat(verificationsOf(EMAIL)).isOne();
 
         laptop.withdraw(PASSWORD).andExpect(status().isNoContent());
 
+        // Checked before any other request, because a request of a deleted account would end its own session too.
+        assertThat(sessions.findByPrincipalName(aliceId.toString())).isEmpty();
+        assertThat(sessions.findById(laptopSession)).isNull();
+        assertThat(sessions.findById(phoneSession)).isNull();
         assertThat(laptop.has("SESSION")).as("the session cookie is cleared").isFalse();
         assertThat(laptop.has("XSRF-TOKEN")).as("the CSRF cookie is cleared").isFalse();
         laptop.me().andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
         phone.me().andExpect(status().isUnauthorized());
-        assertThat(sessions.findByPrincipalName(aliceId.toString())).isEmpty();
         assertThat(users.existsById(aliceId)).isFalse();
         assertThat(verificationsOf(EMAIL)).isZero();
         new TestDevice(mvc, json).login(EMAIL, PASSWORD)
@@ -308,6 +321,81 @@ class WithdrawalControllerTest {
         }
         assertThat(users.existsById(aliceId)).isFalse();
         assertThat(sessions.findByPrincipalName(aliceId.toString())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("진행 중인 비밀번호 재설정이 끝나기를 기다린 뒤 새 비밀번호로 확인하므로 이전 비밀번호로는 탈퇴할 수 없다")
+    void checksThePasswordOfAResetThatWasRunning() throws Exception {
+        TestDevice device = signedIn(EMAIL);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (Connection reset = dataSource.getConnection()) {
+            // Stands for a password reset of the email that holds its lock while it saves the new password.
+            holdResetLock(reset, EMAIL);
+            Future<MvcResult> withdrawal = pool.submit(() -> device.withdraw(PASSWORD).andReturn());
+            awaitAdvisoryLockWaiter();
+            jdbc.update("update quantpilot.users set password_hash = ? where id = ?",
+                passwordEncoder.encode("N3w-password-ok"), aliceId);
+            releaseResetLock(reset, EMAIL);
+
+            MvcResult result = withdrawal.get(30, TimeUnit.SECONDS);
+            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+            assertThat(result.getResponse().getContentAsString()).contains("AUTH_CURRENT_PASSWORD_INVALID");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(users.existsById(aliceId)).isTrue();
+    }
+
+    @Test
+    @DisplayName("늦게 끝난 중복 탈퇴는 그 사이 같은 이메일로 받은 가입 인증 기록을 지우지 않는다")
+    void aLateWithdrawalKeepsTheRecordsOfANewSignup() throws Exception {
+        TestDevice phone = signedIn(EMAIL);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try (Connection first = dataSource.getConnection()) {
+            // Stands for a first withdrawal that holds the lock: it deletes the account and the email signs up again
+            // before the late request of another device goes on.
+            holdResetLock(first, EMAIL);
+            Future<MvcResult> late = pool.submit(() -> phone.withdraw(PASSWORD).andReturn());
+            awaitAdvisoryLockWaiter();
+            jdbc.update("delete from quantpilot.users where id = ?", aliceId);
+            signUpCode(EMAIL).andExpect(status().isOk());
+            releaseResetLock(first, EMAIL);
+
+            assertThat(late.get(30, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(401);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(verificationsOf(EMAIL)).isOne();
+    }
+
+    private static void holdResetLock(Connection connection, String email) throws Exception {
+        // A session-level lock conflicts with the transaction-level lock of the same key that the application takes.
+        try (PreparedStatement statement = connection.prepareStatement(
+            "select pg_advisory_lock(hashtext('PASSWORD_RESET' || ':' || ?))")) {
+            statement.setString(1, email);
+            statement.execute();
+        }
+    }
+
+    private static void releaseResetLock(Connection connection, String email) throws Exception {
+        try (PreparedStatement statement = connection.prepareStatement(
+            "select pg_advisory_unlock(hashtext('PASSWORD_RESET' || ':' || ?))")) {
+            statement.setString(1, email);
+            statement.execute();
+        }
+    }
+
+    private void awaitAdvisoryLockWaiter() throws InterruptedException {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            Integer waiting = jdbc.queryForObject(
+                "select count(*) from pg_stat_activity where wait_event_type = 'Lock' and wait_event = 'advisory'",
+                Integer.class);
+            if (waiting != null && waiting > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("the withdrawal did not wait for the password reset lock");
     }
 
     private Callable<Integer> statusAfter(CountDownLatch start, TestDevice device) {
