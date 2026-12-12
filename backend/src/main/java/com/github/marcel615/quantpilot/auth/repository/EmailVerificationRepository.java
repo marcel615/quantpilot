@@ -23,6 +23,11 @@ public interface EmailVerificationRepository extends JpaRepository<EmailVerifica
     @Query("delete from EmailVerification v where v.email = :email and v.purpose = :purpose")
     void deleteAllByEmailAndPurpose(@Param("email") String email, @Param("purpose") VerificationPurpose purpose);
 
+    /** Removes the records of every purpose, e.g. when the account of the email is deleted. */
+    @Modifying
+    @Query("delete from EmailVerification v where v.email = :email")
+    void deleteAllByEmail(@Param("email") String email);
+
     @Modifying
     @Query("delete from EmailVerification v where v.email = :email and v.purpose = :purpose and v.createdAt < :before")
     void deleteOlderThan(@Param("email") String email, @Param("purpose") VerificationPurpose purpose,

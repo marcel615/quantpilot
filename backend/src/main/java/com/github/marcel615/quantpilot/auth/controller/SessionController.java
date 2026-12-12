@@ -3,6 +3,7 @@ package com.github.marcel615.quantpilot.auth.controller;
 import com.github.marcel615.quantpilot.auth.dto.request.ChangePasswordRequest;
 import com.github.marcel615.quantpilot.auth.dto.request.LoginRequest;
 import com.github.marcel615.quantpilot.auth.dto.request.UpdateNicknameRequest;
+import com.github.marcel615.quantpilot.auth.dto.request.WithdrawalRequest;
 import com.github.marcel615.quantpilot.auth.dto.response.CurrentUserResponse;
 import com.github.marcel615.quantpilot.auth.service.AccountService;
 import com.github.marcel615.quantpilot.auth.service.LoginService;
@@ -92,6 +93,24 @@ public class SessionController {
             throw accountGone(httpRequest, httpResponse);
         }
         sessionService.rotateAndEndOthers(user, httpRequest);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Deletes the account of the session after the current password is confirmed, then signs it out on every device,
+     * this one included.
+     */
+    @PostMapping("/me/withdrawal")
+    public ResponseEntity<Void> withdraw(
+        @AuthenticationPrincipal AuthenticatedUser user,
+        @Valid @RequestBody WithdrawalRequest request,
+        HttpServletRequest httpRequest,
+        HttpServletResponse httpResponse
+    ) {
+        if (!accountService.withdraw(user, request)) {
+            throw accountGone(httpRequest, httpResponse);
+        }
+        sessionService.endAll(user, httpRequest, httpResponse);
         return ResponseEntity.noContent().build();
     }
 

@@ -117,6 +117,26 @@ public class EmailVerificationService {
         verifications.deleteAllByEmailAndPurpose(email, purpose);
     }
 
+    /**
+     * Takes the password reset lock of the email until the transaction ends, for deleting its account. A reset of the
+     * email that is running finishes first, and a reset that starts later waits and then finds the token deleted by
+     * {@link #forget}. Take it before the account is read, so the deletion sees the result of a finished reset.
+     *
+     * <p>A signup needs no lock here, because no signup code is issued for an email while it has an account.
+     */
+    public void lockForAccountDeletion(String email) {
+        verifications.lock(VerificationPurpose.PASSWORD_RESET.name(), email);
+    }
+
+    /**
+     * Deletes every record of the email, of every purpose, when its account is deleted. Call it in the transaction
+     * that deletes the account, after {@link #lockForAccountDeletion} and only once the account is known to exist, so
+     * that a late request cannot delete the records of a new signup of the email.
+     */
+    public void forget(String email) {
+        verifications.deleteAllByEmail(email);
+    }
+
     private Issued issue(VerificationPurpose purpose, String email, String code) {
         Instant now = clock.instant();
         verifications.lock(purpose.name(), email);

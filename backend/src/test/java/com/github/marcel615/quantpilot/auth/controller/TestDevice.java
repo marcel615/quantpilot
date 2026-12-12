@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
@@ -52,6 +53,11 @@ class TestDevice {
     ResultActions changePassword(String currentPassword, String newPassword) throws Exception {
         return sendWithToken(put("/api/auth/me/password").contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("currentPassword", currentPassword, "newPassword", newPassword))));
+    }
+
+    ResultActions withdraw(UUID userId, String password) throws Exception {
+        return sendWithToken(post("/api/auth/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
+            .content(json.writeValueAsString(Map.of("userId", userId.toString(), "password", password))));
     }
 
     /** Sends a state-changing request, first fetching a CSRF token like the React client does. */
