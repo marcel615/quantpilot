@@ -356,22 +356,24 @@ class WithdrawalControllerTest {
     void checksThePasswordOfAResetThatWasRunning() throws Exception {
         TestDevice device = signedIn(EMAIL);
         ExecutorService pool = Executors.newSingleThreadExecutor();
-        Connection reset = dataSource.getConnection();
-        try {
-            // Stands for a password reset of the email that holds its lock while it saves the new password.
-            holdResetLock(reset, EMAIL);
-            Future<MvcResult> withdrawal = pool.submit(() -> device.withdraw(aliceId, PASSWORD).andReturn());
-            awaitAdvisoryLockWaiter();
-            execute(reset, "update quantpilot.users set password_hash = ? where id = ?",
-                passwordEncoder.encode("N3w-password-ok"), aliceId);
-            releaseLocks(reset);
+        try (Connection reset = dataSource.getConnection()) {
+            try {
+                // Stands for a password reset of the email that holds its lock while it saves the new password.
+                holdResetLock(reset, EMAIL);
+                Future<MvcResult> withdrawal = pool.submit(() -> device.withdraw(aliceId, PASSWORD).andReturn());
+                awaitAdvisoryLockWaiter();
+                execute(reset, "update quantpilot.users set password_hash = ? where id = ?",
+                    passwordEncoder.encode("N3w-password-ok"), aliceId);
+                releaseLocks(reset);
 
-            MvcResult result = withdrawal.get(30, TimeUnit.SECONDS);
-            assertThat(result.getResponse().getStatus()).isEqualTo(400);
-            assertThat(result.getResponse().getContentAsString()).contains("AUTH_CURRENT_PASSWORD_INVALID");
+                MvcResult result = withdrawal.get(30, TimeUnit.SECONDS);
+                assertThat(result.getResponse().getStatus()).isEqualTo(400);
+                assertThat(result.getResponse().getContentAsString()).contains("AUTH_CURRENT_PASSWORD_INVALID");
+            } finally {
+                // Released before the connection goes back to the pool, also after a failure.
+                releaseLocks(reset);
+            }
         } finally {
-            releaseLocks(reset);
-            reset.close();
             pool.shutdownNow();
         }
         assertThat(users.existsById(aliceId)).isTrue();
@@ -382,21 +384,23 @@ class WithdrawalControllerTest {
     void aLateWithdrawalKeepsTheRecordsOfANewSignup() throws Exception {
         TestDevice phone = signedIn(EMAIL);
         ExecutorService pool = Executors.newSingleThreadExecutor();
-        Connection first = dataSource.getConnection();
-        try {
-            // Stands for a first withdrawal that holds the lock: it deletes the account and the email signs up again
-            // before the late request of another device goes on.
-            holdResetLock(first, EMAIL);
-            Future<MvcResult> late = pool.submit(() -> phone.withdraw(aliceId, PASSWORD).andReturn());
-            awaitAdvisoryLockWaiter();
-            execute(first, "delete from quantpilot.users where id = ?", aliceId);
-            signUpCode(EMAIL).andExpect(status().isOk());
-            releaseLocks(first);
+        try (Connection first = dataSource.getConnection()) {
+            try {
+                // Stands for a first withdrawal that holds the lock: it deletes the account and the email signs up again
+                // before the late request of another device goes on.
+                holdResetLock(first, EMAIL);
+                Future<MvcResult> late = pool.submit(() -> phone.withdraw(aliceId, PASSWORD).andReturn());
+                awaitAdvisoryLockWaiter();
+                execute(first, "delete from quantpilot.users where id = ?", aliceId);
+                signUpCode(EMAIL).andExpect(status().isOk());
+                releaseLocks(first);
 
-            assertThat(late.get(30, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(401);
+                assertThat(late.get(30, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(401);
+            } finally {
+                // Released before the connection goes back to the pool, also after a failure.
+                releaseLocks(first);
+            }
         } finally {
-            releaseLocks(first);
-            first.close();
             pool.shutdownNow();
         }
         assertThat(verificationsOf(EMAIL)).isOne();

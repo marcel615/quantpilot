@@ -368,3 +368,50 @@ it('shows the account of a user who signs in after the withdrawal', async () => 
   expect(await screen.findByText('bob@example.com')).toBeTruthy();
   expect(screen.queryByText(/탈퇴가 완료되었습니다/)).toBeNull();
 });
+
+it('takes the old account away at once after a mismatch, also while the check is slow or fails', async () => {
+  const bob = { id: 'u-2', email: 'bob@example.com', nickname: '밥' };
+  let answerCheck: (response: Response) => void = () => {};
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(
+      apiError(
+        409,
+        'AUTH_ACCOUNT_MISMATCH',
+        '로그인한 계정이 바뀌었습니다. 현재 계정을 다시 확인한 뒤 시도해 주세요.',
+      ),
+    )
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        answerCheck = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(Response.json(bob));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.type(await screen.findByLabelText('현재 비밀번호 (본인 확인)'), 'Passw0rd-secret');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.type(screen.getByLabelText('닉네임 (2~20자)'), '변경');
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+
+  // While the login state is checked again, no form of the old account is on screen.
+  expect(await screen.findByText('로그인 상태를 확인하는 중입니다.')).toBeTruthy();
+  expect(screen.getByText(/로그인한 계정이 바뀌었습니다/)).toBeTruthy();
+  expect(screen.queryByLabelText('현재 비밀번호 (본인 확인)')).toBeNull();
+  expect(screen.queryByLabelText('닉네임 (2~20자)')).toBeNull();
+  expect(screen.queryByText('alice@example.com')).toBeNull();
+
+  // The check fails: the user can try again, still without the old forms.
+  answerCheck(apiError(500, 'SERVER_INTERNAL_ERROR', '서버에서 요청을 처리하지 못했습니다.'));
+  expect(await screen.findByText('로그인 상태를 확인하지 못했습니다.')).toBeTruthy();
+  expect(screen.getByText(/로그인한 계정이 바뀌었습니다/)).toBeTruthy();
+  expect(screen.queryByLabelText('닉네임 (2~20자)')).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: '다시 확인' }));
+  expect(await screen.findByText('bob@example.com')).toBeTruthy();
+  expect((screen.getByLabelText('현재 비밀번호 (본인 확인)') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText('닉네임 (2~20자)') as HTMLInputElement).value).toBe('밥');
+});

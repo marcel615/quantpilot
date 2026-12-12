@@ -12,7 +12,7 @@ const GENERAL_FAILURE = '요청을 처리하지 못했습니다. 잠시 후 다�
 
 // The signed-in user's own account: the profile, the nickname, the password and the withdrawal.
 export default function Account() {
-  const { auth, refresh, revalidate } = useFreshAuth();
+  const { auth, refresh } = useFreshAuth();
   // The withdrawal signs the user out, so its result is shown instead of the signed-out screen.
   const [withdrawn, setWithdrawn] = useState(false);
   // Shown above the forms of the account the session turned out to have, after a request named another one.
@@ -21,10 +21,17 @@ export default function Account() {
   // A user who signs in later (e.g. in another tab) sees their own account, not the result of the withdrawal.
   if (withdrawn && auth.status === 'signedIn') setWithdrawn(false);
 
+  // The server found that the session belongs to another account than the one on screen, so the forms of the old
+  // account are taken away at once and the login state is checked again, showing the check and its failure.
   function onAccountChanged(message: string) {
     setAccountChanged(message);
-    revalidate();
+    refresh();
   }
+  const changedNotice = accountChanged && (
+    <p role="alert" className="field-error">
+      {accountChanged}
+    </p>
+  );
 
   if (withdrawn) {
     return (
@@ -43,6 +50,7 @@ export default function Account() {
   if (auth.status === 'checking') {
     return (
       <Card title="계정">
+        {changedNotice}
         <p role="status">로그인 상태를 확인하는 중입니다.</p>
       </Card>
     );
@@ -50,6 +58,7 @@ export default function Account() {
   if (auth.status === 'unavailable') {
     return (
       <Card title="계정">
+        {changedNotice}
         <p role="alert">로그인 상태를 확인하지 못했습니다.</p>
         <button type="button" onClick={refresh}>
           다시 확인
@@ -60,6 +69,7 @@ export default function Account() {
   if (auth.status === 'signedOut') {
     return (
       <Card title="계정">
+        {changedNotice}
         <p>로그인하면 내 정보를 확인하고 바꿀 수 있습니다.</p>
         <div className="actions">
           <Action to="/login">로그인</Action>
@@ -70,11 +80,7 @@ export default function Account() {
   }
   return (
     <>
-      {accountChanged && (
-        <p role="alert" className="panel field-error">
-          {accountChanged}
-        </p>
-      )}
+      {changedNotice && <div className="panel">{changedNotice}</div>}
       {/* Keyed by the user, so a session that changed to another user (e.g. in another tab) starts with empty forms
           instead of the inputs and confirmation of the previous user. */}
       <Fragment key={auth.user.id}>
