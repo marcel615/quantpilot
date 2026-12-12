@@ -12,9 +12,19 @@ const GENERAL_FAILURE = '요청을 처리하지 못했습니다. 잠시 후 다�
 
 // The signed-in user's own account: the profile, the nickname, the password and the withdrawal.
 export default function Account() {
-  const { auth, refresh } = useFreshAuth();
+  const { auth, refresh, revalidate } = useFreshAuth();
   // The withdrawal signs the user out, so its result is shown instead of the signed-out screen.
   const [withdrawn, setWithdrawn] = useState(false);
+  // Shown above the forms of the account the session turned out to have, after a request named another one.
+  const [accountChanged, setAccountChanged] = useState('');
+
+  // A user who signs in later (e.g. in another tab) sees their own account, not the result of the withdrawal.
+  if (withdrawn && auth.status === 'signedIn') setWithdrawn(false);
+
+  function onAccountChanged(message: string) {
+    setAccountChanged(message);
+    revalidate();
+  }
 
   if (withdrawn) {
     return (
@@ -59,13 +69,24 @@ export default function Account() {
     );
   }
   return (
-    // Keyed by the user, so a session that changed to another user (e.g. in another tab) starts with empty forms
-    // instead of the inputs and confirmation of the previous user.
-    <Fragment key={auth.user.id}>
-      <NicknameForm user={auth.user} />
-      <PasswordForm />
-      <WithdrawalForm onWithdrawn={() => setWithdrawn(true)} />
-    </Fragment>
+    <>
+      {accountChanged && (
+        <p role="alert" className="panel field-error">
+          {accountChanged}
+        </p>
+      )}
+      {/* Keyed by the user, so a session that changed to another user (e.g. in another tab) starts with empty forms
+          instead of the inputs and confirmation of the previous user. */}
+      <Fragment key={auth.user.id}>
+        <NicknameForm user={auth.user} />
+        <PasswordForm />
+        <WithdrawalForm
+          userId={auth.user.id}
+          onWithdrawn={() => setWithdrawn(true)}
+          onAccountChanged={onAccountChanged}
+        />
+      </Fragment>
+    </>
   );
 }
 
@@ -257,7 +278,16 @@ function PasswordForm() {
 
 type WithdrawalFields = Partial<Record<'password' | 'agreed', string>>;
 
-function WithdrawalForm({ onWithdrawn }: { onWithdrawn: () => void }) {
+// The request names the account shown on screen; the server refuses it when the session has another account by now.
+function WithdrawalForm({
+  userId,
+  onWithdrawn,
+  onAccountChanged,
+}: {
+  userId: string;
+  onWithdrawn: () => void;
+  onAccountChanged: (message: string) => void;
+}) {
   const { signedOut } = useAuth();
   const { submitting, run } = useSubmission();
   const [password, setPassword] = useState('');
@@ -274,7 +304,7 @@ function WithdrawalForm({ onWithdrawn }: { onWithdrawn: () => void }) {
     setNotice('');
     setErrors(problems);
     if (problems.password || problems.agreed) return;
-    const outcome = await run((signal) => withdraw(password, signal));
+    const outcome = await run((signal) => withdraw({ userId, password }, signal));
     if (!outcome) return;
     if (outcome.status === 'ok') {
       onWithdrawn();
@@ -291,6 +321,10 @@ function WithdrawalForm({ onWithdrawn }: { onWithdrawn: () => void }) {
     }
     if (outcome.code === 'AUTH_CURRENT_PASSWORD_INVALID') {
       setErrors({ password: outcome.message });
+      return;
+    }
+    if (outcome.code === 'AUTH_ACCOUNT_MISMATCH') {
+      onAccountChanged(outcome.message);
       return;
     }
     const { fields, rest } = splitFieldErrors(outcome.errors, ['password'] as const);

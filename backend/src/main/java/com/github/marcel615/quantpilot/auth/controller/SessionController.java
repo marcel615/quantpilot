@@ -107,7 +107,7 @@ public class SessionController {
         HttpServletRequest httpRequest,
         HttpServletResponse httpResponse
     ) {
-        if (!accountService.withdraw(user, request.password())) {
+        if (!accountService.withdraw(user, request)) {
             throw accountGone(httpRequest, httpResponse);
         }
         sessionService.endAll(user, httpRequest, httpResponse);

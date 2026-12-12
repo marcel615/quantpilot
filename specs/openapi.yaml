@@ -550,6 +550,7 @@ paths:
     post:
       summary: 회원 탈퇴(QP-35)
       description: |
+        `userId`가 세션 사용자와 다르면(다른 탭에서 다른 사용자로 로그인 등) 아무것도 세거나 지우지 않고 409 `AUTH_ACCOUNT_MISMATCH`다.
         현재 비밀번호를 확인한 뒤 세션 사용자의 계정과 그 이메일의 모든 인증 기록을 즉시 삭제한다. 보존하는 데이터는 없으며 같은 이메일로 바로 다시 가입할 수 있다(새 사용자 ID).
         현재 비밀번호가 틀리면 400 `AUTH_CURRENT_PASSWORD_INVALID`다. 실패 횟수는 비밀번호 변경과 함께 세며 같은 계정이 15분 안에 5번 틀리면 이후에는 맞아도 429 `AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS`로 거절한다.
         성공하면 **현재 세션을 포함한 그 사용자의 모든 기기 세션을 끝내고** `SESSION`·`XSRF-TOKEN` 쿠키를 지운다. 계정이 이미 없으면(다른 기기에서 탈퇴 등) 세션을 끝내고 401이다. 규칙은 [인증 정책](auth-policy.md#회원-탈퇴)을 따른다. Spring `postgres` 프로필에서만 제공한다.
@@ -566,12 +567,17 @@ paths:
         '204':
           description: 계정을 삭제하고 모든 기기 세션을 끝냈다.
         '400':
-          description: 입력 오류(`REQUEST_INVALID`의 `password` 필드, `REQUEST_BODY_UNREADABLE`) 또는 현재 비밀번호 불일치(`AUTH_CURRENT_PASSWORD_INVALID`).
+          description: 입력 오류(`REQUEST_INVALID`의 `userId`·`password` 필드, `REQUEST_BODY_UNREADABLE`) 또는 현재 비밀번호 불일치(`AUTH_CURRENT_PASSWORD_INVALID`).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
         '401': {$ref: '#/components/responses/AuthenticationRequired'}
         '403': {$ref: '#/components/responses/CsrfInvalid'}
+        '409':
+          description: 화면에서 확인한 계정(`userId`)이 세션의 계정과 다름. `code`는 `AUTH_ACCOUNT_MISMATCH`다.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
         '429':
           description: 현재 비밀번호 확인 실패 한도 초과(비밀번호 변경과 함께 센다). `code`는 `AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS`다.
           content:
@@ -1034,8 +1040,12 @@ components:
           description: 8~64자이며 영문자와 숫자를 각각 포함한다. UTF-8로 72바이트를 넘을 수 없다. 현재 비밀번호와 달라야 한다.
     WithdrawalRequest:
       type: object
-      required: [password]
+      required: [userId, password]
       properties:
+        userId:
+          type: string
+          format: uuid
+          description: 화면에서 확인한 계정의 ID(`GET /api/auth/me`의 `id`). 세션 사용자와 같아야 한다.
         password:
           type: string
           format: password

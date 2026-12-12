@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import com.github.marcel615.quantpilot.auth.config.LoginProperties;
 import com.github.marcel615.quantpilot.auth.dto.request.ChangePasswordRequest;
+import com.github.marcel615.quantpilot.auth.dto.request.WithdrawalRequest;
 import com.github.marcel615.quantpilot.auth.entity.User;
 import com.github.marcel615.quantpilot.auth.repository.UserRepository;
 import com.github.marcel615.quantpilot.global.exception.BusinessException;
@@ -87,8 +88,14 @@ public class AccountService {
      *
      * @return {@code false} when the account of the session no longer exists, e.g. after a withdrawal on another
      *     device
+     * @throws BusinessException {@link ErrorCode#ACCOUNT_MISMATCH} when the request names another account than the
+     *     session's
      */
-    public boolean withdraw(AuthenticatedUser principal, String password) {
+    public boolean withdraw(AuthenticatedUser principal, WithdrawalRequest request) {
+        // Checked before anything is counted or deleted: the account on screen is not the one of the session.
+        if (!principal.id().equals(request.userId())) {
+            throw new BusinessException(ErrorCode.ACCOUNT_MISMATCH);
+        }
         String key = currentPasswordFailures(principal);
         if (limiter.record(key, properties.failureWindow()) > properties.maxFailuresPerEmail()) {
             throw new BusinessException(ErrorCode.WITHDRAWAL_TOO_MANY_ATTEMPTS);
@@ -103,7 +110,7 @@ public class AccountService {
                 return false;
             }
             User user = found.get();
-            if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
                 throw new BusinessException(ErrorCode.CURRENT_PASSWORD_INVALID);
             }
             verification.forget(user.getEmail());

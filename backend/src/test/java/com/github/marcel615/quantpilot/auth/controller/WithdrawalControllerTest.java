@@ -149,7 +149,7 @@ class WithdrawalControllerTest {
         resetCode(EMAIL);
         assertThat(verificationsOf(EMAIL)).isOne();
 
-        laptop.withdraw(PASSWORD).andExpect(status().isNoContent());
+        laptop.withdraw(aliceId, PASSWORD).andExpect(status().isNoContent());
 
         // Checked before any other request, because a request of a deleted account would end its own session too.
         assertThat(sessions.findByPrincipalName(aliceId.toString())).isEmpty();
@@ -173,7 +173,7 @@ class WithdrawalControllerTest {
         TestDevice bob = signedIn(BOB);
         TestDevice alice = signedIn(EMAIL);
 
-        alice.withdraw(PASSWORD).andExpect(status().isNoContent());
+        alice.withdraw(aliceId, PASSWORD).andExpect(status().isNoContent());
 
         bob.me().andExpect(status().isOk()).andExpect(jsonPath("$.email").value(BOB));
         assertThat(users.existsById(bobId)).isTrue();
@@ -184,7 +184,7 @@ class WithdrawalControllerTest {
     @DisplayName("탈퇴한 이메일은 바로 다시 가입할 수 있고 새 계정은 이전 계정과 무관하다")
     void freesTheEmailForANewSignup() throws Exception {
         TestDevice device = signedIn(EMAIL);
-        device.withdraw(PASSWORD).andExpect(status().isNoContent());
+        device.withdraw(aliceId, PASSWORD).andExpect(status().isNoContent());
 
         signUpCode(EMAIL).andExpect(status().isOk());
         String token = tokenOf(confirmSignUp(EMAIL, codeOf(lastMail())).andExpect(status().isOk()));
@@ -203,7 +203,7 @@ class WithdrawalControllerTest {
         resetCode(EMAIL);
         String token = tokenOf(confirmReset(EMAIL, codeOf(lastMail())).andExpect(status().isOk()));
 
-        signedIn(EMAIL).withdraw(PASSWORD).andExpect(status().isNoContent());
+        signedIn(EMAIL).withdraw(aliceId, PASSWORD).andExpect(status().isNoContent());
 
         reset(EMAIL, token, "N3w-password-ok")
             .andExpect(status().isBadRequest())
@@ -219,7 +219,7 @@ class WithdrawalControllerTest {
             new TestDevice(mvc, json).login(EMAIL, WRONG).andExpect(status().isUnauthorized());
         }
 
-        device.withdraw(PASSWORD).andExpect(status().isNoContent());
+        device.withdraw(aliceId, PASSWORD).andExpect(status().isNoContent());
 
         assertThat(redisTemplate.hasKey(AttemptLimiter.LOGIN_FAILURES_BY_EMAIL + EMAIL)).isFalse();
     }
@@ -230,7 +230,7 @@ class WithdrawalControllerTest {
         TestDevice laptop = signedIn(EMAIL);
         TestDevice phone = signedIn(EMAIL);
 
-        laptop.withdraw(WRONG)
+        laptop.withdraw(aliceId, WRONG)
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("AUTH_CURRENT_PASSWORD_INVALID"));
 
@@ -244,10 +244,38 @@ class WithdrawalControllerTest {
     void rejectsABlankPassword() throws Exception {
         TestDevice device = signedIn(EMAIL);
 
-        device.withdraw("")
+        device.withdraw(aliceId, "")
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("REQUEST_INVALID"))
             .andExpect(jsonPath("$.errors[0].field").value("password"));
+        assertThat(users.existsById(aliceId)).isTrue();
+    }
+
+    @Test
+    @DisplayName("화면에서 확인한 계정과 세션의 계정이 다르면 409로 거절하고 아무것도 세거나 지우지 않는다")
+    void rejectsAnotherAccountThanTheSession() throws Exception {
+        TestDevice device = signedIn(EMAIL);
+
+        device.withdraw(bobId, PASSWORD)
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_MISMATCH"));
+
+        assertThat(users.existsById(aliceId)).isTrue();
+        assertThat(users.existsById(bobId)).isTrue();
+        assertThat(redisTemplate.hasKey(AttemptLimiter.CURRENT_PASSWORD_FAILURES_BY_USER + aliceId)).isFalse();
+        device.me().andExpect(status().isOk()).andExpect(jsonPath("$.email").value(EMAIL));
+    }
+
+    @Test
+    @DisplayName("계정 ID가 없으면 userId 필드 오류로 거절한다")
+    void requiresTheUserId() throws Exception {
+        TestDevice device = signedIn(EMAIL);
+
+        device.sendWithToken(post("/api/auth/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("password", PASSWORD))))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("REQUEST_INVALID"))
+            .andExpect(jsonPath("$.errors[0].field").value("userId"));
         assertThat(users.existsById(aliceId)).isTrue();
     }
 
@@ -259,10 +287,10 @@ class WithdrawalControllerTest {
             device.changePassword(WRONG, "N3w-password-ok").andExpect(status().isBadRequest());
         }
         for (int attempt = 0; attempt < 2; attempt++) {
-            device.withdraw(WRONG).andExpect(status().isBadRequest());
+            device.withdraw(aliceId, WRONG).andExpect(status().isBadRequest());
         }
 
-        device.withdraw(PASSWORD)
+        device.withdraw(aliceId, PASSWORD)
             .andExpect(status().isTooManyRequests())
             .andExpect(jsonPath("$.code").value("AUTH_WITHDRAWAL_TOO_MANY_ATTEMPTS"));
         device.changePassword(PASSWORD, "N3w-password-ok")
@@ -274,14 +302,14 @@ class WithdrawalControllerTest {
     @Test
     @DisplayName("로그인하지 않으면 401, CSRF 토큰이 없으면 403이며 아무것도 지우지 않는다")
     void requiresLoginAndCsrfToken() throws Exception {
-        new TestDevice(mvc, json).withdraw(PASSWORD)
+        new TestDevice(mvc, json).withdraw(aliceId, PASSWORD)
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
 
         TestDevice device = signedIn(EMAIL);
         mvc.perform(post("/api/auth/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
                 .cookie(device.cookie("SESSION"))
-                .content(json.writeValueAsString(Map.of("password", PASSWORD))))
+                .content(json.writeValueAsString(Map.of("userId", aliceId.toString(), "password", PASSWORD))))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value("AUTH_CSRF_INVALID"));
         assertThat(users.existsById(aliceId)).isTrue();
@@ -295,7 +323,7 @@ class WithdrawalControllerTest {
         TestDevice stale = signedIn(EMAIL);
         jdbc.update("delete from quantpilot.users where id = ?", aliceId);
 
-        stale.withdraw(PASSWORD).andExpect(status().isUnauthorized())
+        stale.withdraw(aliceId, PASSWORD).andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
 
         assertThat(stale.has("SESSION")).isFalse();
@@ -328,19 +356,22 @@ class WithdrawalControllerTest {
     void checksThePasswordOfAResetThatWasRunning() throws Exception {
         TestDevice device = signedIn(EMAIL);
         ExecutorService pool = Executors.newSingleThreadExecutor();
-        try (Connection reset = dataSource.getConnection()) {
+        Connection reset = dataSource.getConnection();
+        try {
             // Stands for a password reset of the email that holds its lock while it saves the new password.
             holdResetLock(reset, EMAIL);
-            Future<MvcResult> withdrawal = pool.submit(() -> device.withdraw(PASSWORD).andReturn());
+            Future<MvcResult> withdrawal = pool.submit(() -> device.withdraw(aliceId, PASSWORD).andReturn());
             awaitAdvisoryLockWaiter();
-            jdbc.update("update quantpilot.users set password_hash = ? where id = ?",
+            execute(reset, "update quantpilot.users set password_hash = ? where id = ?",
                 passwordEncoder.encode("N3w-password-ok"), aliceId);
-            releaseResetLock(reset, EMAIL);
+            releaseLocks(reset);
 
             MvcResult result = withdrawal.get(30, TimeUnit.SECONDS);
             assertThat(result.getResponse().getStatus()).isEqualTo(400);
             assertThat(result.getResponse().getContentAsString()).contains("AUTH_CURRENT_PASSWORD_INVALID");
         } finally {
+            releaseLocks(reset);
+            reset.close();
             pool.shutdownNow();
         }
         assertThat(users.existsById(aliceId)).isTrue();
@@ -351,36 +382,49 @@ class WithdrawalControllerTest {
     void aLateWithdrawalKeepsTheRecordsOfANewSignup() throws Exception {
         TestDevice phone = signedIn(EMAIL);
         ExecutorService pool = Executors.newSingleThreadExecutor();
-        try (Connection first = dataSource.getConnection()) {
+        Connection first = dataSource.getConnection();
+        try {
             // Stands for a first withdrawal that holds the lock: it deletes the account and the email signs up again
             // before the late request of another device goes on.
             holdResetLock(first, EMAIL);
-            Future<MvcResult> late = pool.submit(() -> phone.withdraw(PASSWORD).andReturn());
+            Future<MvcResult> late = pool.submit(() -> phone.withdraw(aliceId, PASSWORD).andReturn());
             awaitAdvisoryLockWaiter();
-            jdbc.update("delete from quantpilot.users where id = ?", aliceId);
+            execute(first, "delete from quantpilot.users where id = ?", aliceId);
             signUpCode(EMAIL).andExpect(status().isOk());
-            releaseResetLock(first, EMAIL);
+            releaseLocks(first);
 
             assertThat(late.get(30, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(401);
         } finally {
+            releaseLocks(first);
+            first.close();
             pool.shutdownNow();
         }
         assertThat(verificationsOf(EMAIL)).isOne();
     }
 
+    /**
+     * Holds the password reset lock of the email on this connection, like a reset or a first withdrawal does. A
+     * session-level lock conflicts with the transaction-level lock of the same key that the application takes. The
+     * competing writes of a test run on the same connection, so an implementation that locked the row before the
+     * reset lock deadlocks in the database, which ends it, instead of hanging the test; the lock timeout bounds any
+     * other wait.
+     */
     private static void holdResetLock(Connection connection, String email) throws Exception {
-        // A session-level lock conflicts with the transaction-level lock of the same key that the application takes.
-        try (PreparedStatement statement = connection.prepareStatement(
-            "select pg_advisory_lock(hashtext('PASSWORD_RESET' || ':' || ?))")) {
-            statement.setString(1, email);
-            statement.execute();
-        }
+        execute(connection, "set lock_timeout = '10s'");
+        execute(connection, "select pg_advisory_lock(hashtext('PASSWORD_RESET' || ':' || ?))", email);
     }
 
-    private static void releaseResetLock(Connection connection, String email) throws Exception {
-        try (PreparedStatement statement = connection.prepareStatement(
-            "select pg_advisory_unlock(hashtext('PASSWORD_RESET' || ':' || ?))")) {
-            statement.setString(1, email);
+    /** Releases the session-level locks before the connection goes back to the pool, also after a failure. */
+    private static void releaseLocks(Connection connection) throws Exception {
+        execute(connection, "select pg_advisory_unlock_all()");
+        execute(connection, "reset lock_timeout");
+    }
+
+    private static void execute(Connection connection, String sql, Object... arguments) throws Exception {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int index = 0; index < arguments.length; index++) {
+                statement.setObject(index + 1, arguments[index]);
+            }
             statement.execute();
         }
     }
@@ -401,7 +445,7 @@ class WithdrawalControllerTest {
     private Callable<Integer> statusAfter(CountDownLatch start, TestDevice device) {
         return () -> {
             start.await();
-            return device.withdraw(PASSWORD).andReturn().getResponse().getStatus();
+            return device.withdraw(aliceId, PASSWORD).andReturn().getResponse().getStatus();
         };
     }
 

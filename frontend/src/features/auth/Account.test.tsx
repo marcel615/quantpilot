@@ -218,7 +218,7 @@ it('withdraws after the password and the confirmation, then shows the result sig
   const { path, init, body } = callOf(fetchMock, 1);
   expect(path).toBe('/api/auth/me/withdrawal');
   expect(init.method).toBe('POST');
-  expect(body).toEqual({ password: 'Passw0rd-secret' });
+  expect(body).toEqual({ userId: 'u-1', password: 'Passw0rd-secret' });
   expect((init.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('token-1');
 });
 
@@ -315,4 +315,56 @@ it('clears the forms when the session changes to another user', async () => {
       .checked,
   ).toBe(false);
   expect((screen.getByLabelText('현재 비밀번호') as HTMLInputElement).value).toBe('');
+});
+
+it('refuses to withdraw another account than the one on screen and shows the current one', async () => {
+  const bob = { id: 'u-2', email: 'bob@example.com', nickname: '밥' };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(
+      apiError(
+        409,
+        'AUTH_ACCOUNT_MISMATCH',
+        '로그인한 계정이 바뀌었습니다. 현재 계정을 다시 확인한 뒤 시도해 주세요.',
+      ),
+    )
+    .mockResolvedValueOnce(Response.json(bob));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.type(await screen.findByLabelText('현재 비밀번호 (본인 확인)'), 'Passw0rd-secret');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+
+  expect(await screen.findByText(/로그인한 계정이 바뀌었습니다/)).toBeTruthy();
+  expect(await screen.findByText('사이드바: 밥')).toBeTruthy();
+  expect(screen.getByText('bob@example.com')).toBeTruthy();
+  expect((screen.getByLabelText('현재 비밀번호 (본인 확인)') as HTMLInputElement).value).toBe('');
+  expect(callOf(fetchMock, 1).body).toEqual({ userId: 'u-1', password: 'Passw0rd-secret' });
+  expect(callOf(fetchMock, 2).path).toBe('/api/auth/me');
+});
+
+it('shows the account of a user who signs in after the withdrawal', async () => {
+  const bob = { id: 'u-2', email: 'bob@example.com', nickname: '밥' };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(alice))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json(bob));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  renderAccount();
+
+  await user.type(await screen.findByLabelText('현재 비밀번호 (본인 확인)'), 'Passw0rd-secret');
+  await user.click(screen.getByRole('checkbox', { name: /되돌릴 수 없음을 확인했습니다/ }));
+  await user.click(screen.getByRole('button', { name: '회원 탈퇴' }));
+  expect(await screen.findByText(/탈퇴가 완료되었습니다/)).toBeTruthy();
+
+  // Bob signs in in another tab, and this tab comes back into view.
+  document.dispatchEvent(new Event('visibilitychange'));
+
+  expect(await screen.findByText('bob@example.com')).toBeTruthy();
+  expect(screen.queryByText(/탈퇴가 완료되었습니다/)).toBeNull();
 });
