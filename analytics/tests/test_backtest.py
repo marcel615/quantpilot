@@ -76,6 +76,11 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["values"][0]["value"], Decimal("10.00"))
         self.assertEqual(result["investedCapital"], Decimal("20.00"))
 
+    def test_strategy_preserves_a_name_with_unicode_spaces_and_astral_characters(self):
+        name = "\u00a0" + "\U0001f4c8" * 58 + "\u00a0"
+        self.payload["strategies"][0]["name"] = name
+        self.assertEqual(self.result()["name"], name)
+
     def test_rejects_bad_sum_and_future_end_before_fetch(self):
         self.payload["strategies"][0]["allocations"][0]["weightPercent"] = 40
         self.payload["period"]["endDate"] = "2024-02-06"

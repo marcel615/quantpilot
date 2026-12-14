@@ -26,11 +26,10 @@ public record BacktestResponse(
         List<ValuePoint> values
     ) {
         private boolean complete(BacktestRequest.Strategy requested, DataPeriod period) {
-            return requested.name().strip().equals(name) && allocations != null
-                && allocations.size() == requested.allocations().size()
-                && allocations.stream().allMatch(row -> row != null && row.symbol() != null
-                    && row.weightPercent() != null)
-                && initialInvestment != null && monthlyContribution != null && rebalance != null
+            return requested.name().equals(name) && matchesAllocations(requested.allocations())
+                && sameAmount(initialInvestment, requested.initialInvestment())
+                && sameAmount(monthlyContribution, requested.monthlyContribution())
+                && rebalance != null && rebalance.equals(requested.rebalance())
                 && finalValue != null && investedCapital != null && profitLoss != null
                 && timeWeightedReturn != null && Double.isFinite(timeWeightedReturn)
                 && maxDrawdown != null && Double.isFinite(maxDrawdown)
@@ -39,14 +38,38 @@ public record BacktestResponse(
                 && values.get(0).date().toString().equals(period.startDate())
                 && values.get(values.size() - 1).date().toString().equals(period.endDate());
         }
+
+        private boolean matchesAllocations(List<Allocation> requested) {
+            if (allocations == null || allocations.size() != requested.size()) {
+                return false;
+            }
+            for (int index = 0; index < allocations.size(); index++) {
+                Allocation actual = allocations.get(index);
+                Allocation expected = requested.get(index);
+                if (actual == null || actual.symbol() == null || !actual.symbol().equals(expected.symbol())
+                    || !sameAmount(actual.weightPercent(), expected.weightPercent())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private List<LocalDate> dates() {
+            return values.stream().map(ValuePoint::date).toList();
+        }
+
+        private static boolean sameAmount(BigDecimal actual, BigDecimal expected) {
+            return actual != null && expected != null && actual.compareTo(expected) == 0;
+        }
     }
 
     public record ValuePoint(LocalDate date, BigDecimal value) {}
 
     public boolean isComplete(BacktestRequest request) {
         if (dataPeriod == null || dataPeriod.startDate() == null || dataPeriod.endDate() == null
-            || dataPeriod.tradingDays() == null || dataPeriod.tradingDays() < 2
-            || dataPeriod.returnDays() == null || strategies == null || strategies.size() != request.strategies().size()) {
+            || dataPeriod.tradingDays() == null || dataPeriod.tradingDays() < 21 || dataPeriod.returnDays() == null
+            || dataPeriod.returnDays() != dataPeriod.tradingDays() - 1
+            || strategies == null || strategies.isEmpty() || strategies.size() != request.strategies().size()) {
             return false;
         }
         for (int index = 0; index < strategies.size(); index++) {
@@ -55,6 +78,12 @@ public record BacktestResponse(
                 return false;
             }
         }
-        return true;
+        List<LocalDate> dates = strategies.get(0).dates();
+        for (int index = 1; index < dates.size(); index++) {
+            if (!dates.get(index).isAfter(dates.get(index - 1))) {
+                return false;
+            }
+        }
+        return strategies.stream().skip(1).allMatch(strategy -> strategy.dates().equals(dates));
     }
 }

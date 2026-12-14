@@ -1367,7 +1367,7 @@ components:
       type: object
       required: [name, allocations, initialInvestment, monthlyContribution, rebalance]
       properties:
-        name: {type: string, minLength: 1, maxLength: 60}
+        name: {type: string, minLength: 1, maxLength: 60, description: 응답에 원문을 보존하며 공백만 포함할 수 없다.}
         allocations:
           type: array
           description: 종목은 중복할 수 없고, 양수 비중의 합은 정확히 100%다.

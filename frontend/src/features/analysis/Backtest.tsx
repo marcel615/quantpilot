@@ -338,7 +338,8 @@ export default function Backtest() {
       <details open>
         <summary>데이터와 계산 가정</summary>
         <p>
-          Alpaca IEX 미국 주식·ETF의 USD 분할조정 종가를 사용합니다.
+          현재 지원 목록에 있는 미국 주식·ETF의 Alpaca IEX USD 분할조정 종가를 사용합니다. 상장폐지
+          종목은 목록에서 빠져 있어 과거 시장 전체를 대표하기 어렵습니다.
           배당·환율·이자·세금·수수료·슬리피지는 제외합니다. 최소 21개의 완료 거래일에서 모든 종목의
           시세가 필요하며 결측을 채우지 않습니다.
         </p>

@@ -110,8 +110,8 @@ def parse_strategy(
     fields = value if isinstance(value, dict) else {}
     previous_error_count = len(errors)
     name = fields.get("name")
-    name = name.strip() if isinstance(name, str) else ""
-    if not 1 <= len(name) <= 60:
+    name = name if isinstance(name, str) else ""
+    if not name.strip() or len(name) > 60:
         errors.append(
             ConditionError(f"{field}.name", "조합 이름을 1~60자로 입력하세요.")
         )

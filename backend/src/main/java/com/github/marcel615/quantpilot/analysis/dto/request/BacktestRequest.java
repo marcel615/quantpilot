@@ -14,7 +14,7 @@ public record BacktestRequest(
     @NotNull @Size(min = 1, max = 6) List<@NotNull @Valid Strategy> strategies
 ) {
     public record Strategy(
-        @NotNull @Size(min = 1, max = 60) String name,
+        @NotNull String name,
         @NotNull @Size(min = 1, max = 40) List<@NotNull Allocation> allocations,
         BigDecimal initialInvestment,
         BigDecimal monthlyContribution,
