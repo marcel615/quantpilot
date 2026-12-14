@@ -22,26 +22,26 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** A browser on one device: it keeps its cookies and sends the CSRF token cookie back as the header. */
-class TestDevice {
+public class TestDevice {
     private final MockMvc mvc;
     private final ObjectMapper json;
     private final Map<String, Cookie> cookies = new LinkedHashMap<>();
 
-    TestDevice(MockMvc mvc, ObjectMapper json) {
+    public TestDevice(MockMvc mvc, ObjectMapper json) {
         this.mvc = mvc;
         this.json = json;
     }
 
-    ResultActions login(String email, String password) throws Exception {
+    public ResultActions login(String email, String password) throws Exception {
         return login(email, password, false);
     }
 
-    ResultActions login(String email, String password, boolean rememberMe) throws Exception {
+    public ResultActions login(String email, String password, boolean rememberMe) throws Exception {
         return sendWithToken(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("email", email, "password", password, "rememberMe", rememberMe))));
     }
 
-    ResultActions me() throws Exception {
+    public ResultActions me() throws Exception {
         return send(get("/api/auth/me"));
     }
 
@@ -55,20 +55,20 @@ class TestDevice {
             .content(json.writeValueAsString(Map.of("currentPassword", currentPassword, "newPassword", newPassword))));
     }
 
-    ResultActions withdraw(UUID userId, String password) throws Exception {
+    public ResultActions withdraw(UUID userId, String password) throws Exception {
         return sendWithToken(post("/api/auth/me/withdrawal").contentType(MediaType.APPLICATION_JSON)
             .content(json.writeValueAsString(Map.of("userId", userId.toString(), "password", password))));
     }
 
     /** Sends a state-changing request, first fetching a CSRF token like the React client does. */
-    ResultActions sendWithToken(MockHttpServletRequestBuilder request) throws Exception {
+    public ResultActions sendWithToken(MockHttpServletRequestBuilder request) throws Exception {
         if (!has("XSRF-TOKEN")) {
             send(get("/api/auth/csrf")).andExpect(status().isNoContent());
         }
         return send(request);
     }
 
-    ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
+    public ResultActions send(MockHttpServletRequestBuilder request) throws Exception {
         if (has("XSRF-TOKEN")) {
             request.header("X-XSRF-TOKEN", cookie("XSRF-TOKEN").getValue());
         }
@@ -84,7 +84,7 @@ class TestDevice {
         return cookies.containsKey(name);
     }
 
-    Cookie cookie(String name) {
+    public Cookie cookie(String name) {
         assertThat(cookies).containsKey(name);
         return cookies.get(name);
     }

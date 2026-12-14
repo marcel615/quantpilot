@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { onAccountChanged, setShownAccount } from '../../shared/account';
 import { fetchCurrentUser, type CurrentUser } from './sessionApi';
 
 export type AuthState =
@@ -57,6 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [check]);
 
   const revalidate = useCallback(() => setCheck((count) => count + 1), []);
+
+  // Personal-data requests name the account this screen shows, and the server tells when the session is another one.
+  useEffect(() => {
+    setShownAccount(auth.status === 'signedIn' ? auth.user.id : null);
+  }, [auth]);
+  useEffect(() => onAccountChanged(revalidate), [revalidate]);
 
   useEffect(() => {
     function onVisible() {

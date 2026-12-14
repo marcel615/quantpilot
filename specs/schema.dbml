@@ -1,10 +1,10 @@
-// QuantPilot 데이터 모델. 현재는 회원가입(QP-32)과 비밀번호 재설정(QP-34)에 쓰는 테이블만 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
+// QuantPilot 데이터 모델. 회원가입(QP-32)·비밀번호 재설정(QP-34)과 개인 투자 데이터(QP-28)에 쓰는 테이블을 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
 // 회원 탈퇴(QP-35)는 users 행을 삭제한다. 사용자 데이터를 저장하는 테이블은 users(id)를 ON DELETE CASCADE 외래 키로 참조해 같은 삭제로 지워지게 한다.
 // 스키마는 PostgreSQL의 `quantpilot` 스키마이며 Flyway 마이그레이션(backend/src/main/resources/db/migration)이 원본이다.
 
 Project quantpilot {
   database_type: 'PostgreSQL'
-  Note: 'QuantPilot 데이터 모델. users와 이메일 인증 기록(email_verifications)을 정의한다.'
+  Note: 'QuantPilot 데이터 모델. users, 이메일 인증 기록(email_verifications), 관심 종목(watchlist_items), 포트폴리오(portfolios)와 항목(portfolio_items)을 정의한다.'
 }
 
 Table quantpilot.users {
@@ -35,4 +35,51 @@ Table quantpilot.email_verifications {
   }
 
   Note: '이메일·목적별 인증번호 발급 기록(V3에서 signup_verifications의 이름을 바꾸고 purpose를 추가했다). 가입 또는 재설정에 성공하면 해당 이메일·목적의 기록을 삭제하고, 하루가 지난 기록은 같은 이메일·목적의 다음 발급 때 삭제한다. 계정이 탈퇴하면 그 이메일의 모든 목적의 기록을 삭제한다.'
+}
+
+Table quantpilot.watchlist_items {
+  user_id uuid [not null, ref: > quantpilot.users.id, note: 'ON DELETE CASCADE']
+  symbol varchar(20) [not null, note: '종목 목록의 티커. 종목 정보는 저장하지 않고 조회할 때 현재 종목 목록에서 읽는다.']
+  created_at timestamptz [not null]
+
+  indexes {
+    (user_id, symbol) [pk, name: 'pk_watchlist_items', note: '같은 종목의 중복·동시 등록을 막는 마지막 방어선']
+    (user_id, created_at, symbol) [name: 'ix_watchlist_items_user_created_at', note: 'created_at 내림차순. 최근 등록순 조회']
+  }
+
+  Note: '사용자의 관심 종목(QP-28). 사용자당 100개까지. 탈퇴하면 사용자 행과 함께 지워진다.'
+}
+
+Table quantpilot.portfolios {
+  id uuid [pk]
+  user_id uuid [not null, ref: > quantpilot.users.id, note: 'ON DELETE CASCADE']
+  kind varchar(10) [not null, note: "PLAN(투자 계획) 또는 ACTUAL(실제 투자). CHECK (kind IN ('PLAN', 'ACTUAL')). 만든 뒤 바꾸지 않는다."]
+  name varchar(40) [not null, note: '앞뒤 공백 제거. CHECK (name = btrim(name) AND char_length(name) >= 1)']
+  converted_portfolio_id uuid [ref: - quantpilot.portfolios.id, note: 'PLAN이 전환된 ACTUAL. ON DELETE SET NULL이라 실제 투자를 지우면 다시 전환할 수 있다. CHECK (kind = \'PLAN\' OR converted_portfolio_id IS NULL)']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (user_id, lower(name)) [unique, name: 'uq_portfolios_user_name', note: '사용자 안에서 이름은 대소문자 구분 없이 유일']
+    converted_portfolio_id [unique, name: 'uq_portfolios_converted_portfolio', note: 'WHERE converted_portfolio_id IS NOT NULL. 한 실제 투자는 한 계획에서만 전환한다.']
+    (user_id, created_at, id) [name: 'ix_portfolios_user_created_at']
+  }
+
+  Note: '투자 계획(가상의 종목·목표 비중)과 실제 투자(보유 수량·평균 매입가)(QP-28). 사용자당 20개까지. 계획은 실제 자산 성과에 합산하지 않는다.'
+}
+
+Table quantpilot.portfolio_items {
+  portfolio_id uuid [not null, ref: > quantpilot.portfolios.id, note: 'ON DELETE CASCADE']
+  item_order integer [not null, note: '입력 순서(0부터)']
+  symbol varchar(20) [not null]
+  target_weight_percent numeric(5,2) [note: 'PLAN 항목만. 0 초과 100 이하']
+  quantity numeric(20,8) [note: 'ACTUAL 항목만. 0 초과']
+  average_price numeric(18,4) [note: 'ACTUAL 항목만. USD, 0 초과']
+
+  indexes {
+    (portfolio_id, item_order) [pk, name: 'pk_portfolio_items']
+    (portfolio_id, symbol) [unique, name: 'uq_portfolio_items_symbol', note: 'DEFERRABLE INITIALLY DEFERRED. 목록을 통째로 바꿀 때 종목의 위치를 옮길 수 있다.']
+  }
+
+  Note: '포트폴리오의 종목. CHECK ck_portfolio_items_shape: 계획 항목은 목표 비중만, 실제 항목은 수량과 평균 매입가만 가진다.'
 }

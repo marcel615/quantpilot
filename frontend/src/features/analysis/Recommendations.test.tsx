@@ -101,6 +101,11 @@ it('자동 최소 비중 조건을 전달하고 세 성향의 순위, 편입 효
   expect(card.getByText('TLT 10%')).toBeTruthy();
   expect(card.getByText(/수익률 2위 · 낙폭 감소 2위/)).toBeTruthy();
   await user.click(card.getByRole('button'));
+  // The selected composition (cash is not a symbol of a plan) can be saved as an investment plan.
+  const save = screen.getByRole('link', { name: '이 조합을 투자 계획으로 저장' });
+  expect(decodeURIComponent(save.getAttribute('href') ?? '')).toBe(
+    '#/portfolios/plan?name=균형형 TLT 10%&item=NVDA:90&item=TLT:10',
+  );
   expect(screen.getAllByRole('table', { name: '조합별 성과 비교' })).toHaveLength(2);
   expect(screen.getByText(/3년 · 누적 수익률 15.20%/)).toBeTruthy();
   expect(screen.getByText('5년 · 데이터 부족')).toBeTruthy();

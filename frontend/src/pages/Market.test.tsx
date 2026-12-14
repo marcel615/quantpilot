@@ -2,7 +2,23 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { AuthProvider } from '../features/auth/index';
 import { Market, MarketDetail } from './Market';
+
+const SIGNED_OUT = Response.json(
+  { code: 'AUTH_REQUIRED', message: '로그인이 필요합니다.', errors: [] },
+  { status: 401 },
+);
+
+// The login check every screen with watchlist buttons makes first is answered "signed out"; the rest is the test's.
+function stubCatalog(handler: (path: string) => Response | Promise<Response>) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((path: string) =>
+      Promise.resolve(path === '/api/auth/me' ? SIGNED_OUT.clone() : handler(path)),
+    ),
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -19,24 +35,24 @@ it('offers retry for an invalid catalog response and links to a recovered result
     classification: 'Semiconductors',
     tradingViewSymbol: 'NASDAQ:NVDA',
   };
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockImplementationOnce(() => Promise.resolve(Response.json({ instruments: null })))
-      .mockImplementation(() =>
-        Promise.resolve(
-          Response.json({
-            instruments: [instrument],
-            classifications: ['Semiconductors'],
-            total: 1,
-            nextOffset: null,
-          }),
-        ),
-      ),
-  );
+  let catalogCalls = 0;
+  stubCatalog(() => {
+    catalogCalls += 1;
+    return catalogCalls === 1
+      ? Response.json({ instruments: null })
+      : Response.json({
+          instruments: [instrument],
+          classifications: ['Semiconductors'],
+          total: 1,
+          nextOffset: null,
+        });
+  });
   const user = userEvent.setup();
-  render(<Market symbol={null} selectedSymbols={['SPY']} />);
+  render(
+    <AuthProvider>
+      <Market symbol={null} selectedSymbols={['SPY']} />
+    </AuthProvider>,
+  );
 
   expect((await screen.findByRole('alert')).textContent).toContain(
     '종목 목록을 불러오지 못했습니다.',
@@ -49,44 +65,48 @@ it('offers retry for an invalid catalog response and links to a recovered result
 });
 
 it('shows a missing instrument only for the service error code and offers retry otherwise', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValueOnce(
-        Response.json(
-          {
-            code: 'MARKET_INSTRUMENT_NOT_FOUND',
-            message: '지원하지 않는 종목입니다.',
-            errors: [],
-          },
-          { status: 404 },
-        ),
-      )
-      .mockResolvedValueOnce(new Response('<html>Not Found</html>', { status: 404 }))
-      .mockResolvedValueOnce(
-        Response.json(
-          {
-            code: 'MARKET_CATALOG_UNAVAILABLE',
-            message: '종목 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
-            errors: [],
-          },
-          { status: 503 },
-        ),
+  const answers = [
+    () =>
+      Response.json(
+        { code: 'MARKET_INSTRUMENT_NOT_FOUND', message: '지원하지 않는 종목입니다.', errors: [] },
+        { status: 404 },
       ),
-  );
+    () => new Response('<html>Not Found</html>', { status: 404 }),
+    () =>
+      Response.json(
+        {
+          code: 'MARKET_CATALOG_UNAVAILABLE',
+          message: '종목 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.',
+          errors: [],
+        },
+        { status: 503 },
+      ),
+  ];
+  stubCatalog(() => (answers.shift() ?? answers[0])());
 
-  const missing = render(<MarketDetail symbol="NOPE" selectedSymbols={[]} />);
+  const missing = render(
+    <AuthProvider>
+      <MarketDetail symbol="NOPE" selectedSymbols={[]} />
+    </AuthProvider>,
+  );
   expect(await screen.findByText('종목 정보를 찾을 수 없습니다')).toBeTruthy();
   missing.unmount();
 
-  const proxied = render(<MarketDetail symbol="NVDA" selectedSymbols={[]} />);
+  const proxied = render(
+    <AuthProvider>
+      <MarketDetail symbol="NVDA" selectedSymbols={[]} />
+    </AuthProvider>,
+  );
   expect((await screen.findByRole('alert')).textContent).toContain(
     '종목 정보를 불러오지 못했습니다.',
   );
   proxied.unmount();
 
-  render(<MarketDetail symbol="NVDA" selectedSymbols={[]} />);
+  render(
+    <AuthProvider>
+      <MarketDetail symbol="NVDA" selectedSymbols={[]} />
+    </AuthProvider>,
+  );
   expect((await screen.findByRole('alert')).textContent).toContain(
     '종목 정보를 불러오지 못했습니다.',
   );

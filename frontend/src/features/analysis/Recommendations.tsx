@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Confirmed } from './conditionsModel';
+import { planPath } from '../personal/portfolioModel';
 import { ComparisonResults } from './PortfolioComparison';
 import {
   requestRecommendations,
@@ -155,6 +156,17 @@ function Results({ report }: { report: RecommendationReport }) {
           <h4>
             {labels[selected.profile][0]} · {selected.symbol} {selected.weightPercent}% 편입
           </h4>
+          <SavePlanLink
+            name={`${labels[selected.profile][0]} ${selected.symbol} ${selected.weightPercent}%`}
+            positions={selected.selection.positions.flatMap((position) =>
+              position.kind === 'ASSET' && position.symbol
+                ? [{ symbol: position.symbol, weightPercent: position.weightPercent }]
+                : [],
+            )}
+          />
+          <p className="market-note">
+            저장하는 것은 목표 비중뿐이며 실제 매수로 기록되지 않습니다.
+          </p>
           <h5>{selected.symbol} 자체 장기 성과</h5>
           <p className="market-note">선정 종료일 기준, 배당을 제외한 주가로 계산했습니다.</p>
           {selected.longTerm.map((row) => (
@@ -193,5 +205,26 @@ function Results({ report }: { report: RecommendationReport }) {
         </>
       )}
     </>
+  );
+}
+
+// The selected composition as an investment plan; a plan holds up to 40 assets and totals exactly 100%.
+function SavePlanLink({
+  name,
+  positions,
+}: {
+  name: string;
+  positions: readonly { symbol: string; weightPercent: number }[];
+}) {
+  const path = planPath(name, positions);
+  if (path === null) {
+    return <p>이 조합은 종목이 40개를 넘어 투자 계획으로 저장할 수 없습니다.</p>;
+  }
+  return (
+    <p>
+      <a className="action" href={'#' + path}>
+        이 조합을 투자 계획으로 저장
+      </a>
+    </p>
   );
 }
