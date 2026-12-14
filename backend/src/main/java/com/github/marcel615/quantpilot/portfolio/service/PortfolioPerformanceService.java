@@ -32,7 +32,10 @@ public class PortfolioPerformanceService {
     /** Reads the holdings first, so no database transaction stays open while the prices are fetched. */
     public HoldingsPerformanceResponse performance(AuthenticatedUser principal) {
         accounts.require(principal);
-        List<Portfolio> actual = portfolios.actualPortfolios(principal);
+        return value(portfolios.actualPortfolios(principal));
+    }
+
+    HoldingsPerformanceResponse value(List<Portfolio> actual) {
         if (actual.isEmpty()) {
             return HoldingsPerformanceResponse.empty();
         }
@@ -50,12 +53,16 @@ public class PortfolioPerformanceService {
             .filter(symbol -> instruments.containsKey(symbol) && !instruments.get(symbol).sector().isBlank())
             .collect(Collectors.toMap(symbol -> symbol, symbol -> instruments.get(symbol).sector()));
         List<HoldingsValuationRequest.Portfolio> requested = actual.stream()
-            .map(item -> new HoldingsValuationRequest.Portfolio(item.getId().toString(), item.getName(),
-                item.getItems().stream()
-                    .map(held -> new HoldingsValuationRequest.Holding(held.getSymbol(), held.getQuantity(),
-                        held.getAveragePrice()))
-                    .toList()))
+            .map(PortfolioPerformanceService::holdingRequest)
             .toList();
         return new HoldingsValuationRequest(requested, sectors);
+    }
+
+    static HoldingsValuationRequest.Portfolio holdingRequest(Portfolio item) {
+        return new HoldingsValuationRequest.Portfolio(item.getId().toString(), item.getName(),
+            item.getItems().stream()
+                .map(held -> new HoldingsValuationRequest.Holding(held.getSymbol(), held.getQuantity(),
+                    held.getAveragePrice()))
+                .toList());
     }
 }

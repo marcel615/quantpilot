@@ -144,7 +144,7 @@ def _summary(
             "pricedCost": priced_cost,
             "marketValue": total_value,
             "unrealizedPnl": pnl,
-            "returnPercent": _percent(pnl, priced_cost),
+            "returnPercent": percent(pnl, priced_cost),
         },
         "holdings": [
             _holding_row(position, sectors, total_value, as_of) for position in ordered
@@ -153,7 +153,7 @@ def _summary(
             {
                 "sector": name,
                 "marketValue": value,
-                "weightPercent": _percent(value, total_value),
+                "weightPercent": percent(value, total_value),
             }
             for name, value in sector_rows
         ],
@@ -195,14 +195,14 @@ def _holding_row(
         "stalePrice": position.price_date is not None and position.price_date < as_of,
         "marketValue": position.value,
         "unrealizedPnl": pnl,
-        "returnPercent": None if pnl is None else _percent(pnl, position.cost),
+        "returnPercent": None if pnl is None else percent(pnl, position.cost),
         "weightPercent": None
         if position.value is None
-        else _percent(position.value, total_value),
+        else percent(position.value, total_value),
     }
 
 
-def _percent(part: Decimal, whole: Decimal) -> Decimal | None:
+def percent(part: Decimal, whole: Decimal) -> Decimal | None:
     if whole == 0:
         return None
     return (part / whole * HUNDRED).quantize(CENT, rounding=ROUND_HALF_UP)
@@ -214,7 +214,7 @@ def _top(
     if total == 0 or not rows:
         return None
     name, value = min(rows, key=lambda row: (-row[1], row[0]))
-    return {key: name, "weightPercent": _percent(value, total)}
+    return {key: name, "weightPercent": percent(value, total)}
 
 
 def _herfindahl(values: Sequence[Decimal], total: Decimal) -> Decimal | None:

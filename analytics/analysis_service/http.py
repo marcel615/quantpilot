@@ -11,6 +11,7 @@ import secrets
 from typing import Any, Callable
 
 from conditions.portfolio import ConditionError, InvalidConditions, resolve_conditions
+from holdings_performance.rebalancing import rebalance
 from holdings_performance.request import parse_request
 from holdings_performance.service import value_holdings
 from portfolio_comparison.scenarios import parse_scenarios
@@ -34,6 +35,7 @@ POST_PATHS = (
     "/portfolio-comparison",
     "/portfolio-recommendations",
     "/holdings-valuation",
+    "/portfolio-rebalancing",
 )
 
 
@@ -71,6 +73,11 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                     lambda: value_holdings(
                         request, self.price_reader(), new_york_today()
                     ),
+                    exact=True,
+                )
+            elif self.path == "/portfolio-rebalancing":
+                self.send_priced(
+                    lambda: rebalance(payload, self.price_reader(), new_york_today()),
                     exact=True,
                 )
             elif self.path == "/portfolio-recommendations":

@@ -1,10 +1,24 @@
 // QuantPilot 데이터 모델. 회원가입(QP-32)·비밀번호 재설정(QP-34)과 개인 투자 데이터(QP-28)에 쓰는 테이블을 정의한다. 나머지 테이블은 해당 기능의 작업에서 추가한다.
-// 회원 탈퇴(QP-35)는 users 행을 삭제한다. 사용자 데이터를 저장하는 테이블은 users(id)를 ON DELETE CASCADE 외래 키로 참조해 같은 삭제로 지워지게 한다.
+// 회원 탈퇴(QP-35)는 users 행을 삭제한다. 사용자 데이터는 users(id) 또는 삭제가 연쇄되는 소유 리소스를 참조해 같은 삭제로 지운다.
 // 스키마는 PostgreSQL의 `quantpilot` 스키마이며 Flyway 마이그레이션(backend/src/main/resources/db/migration)이 원본이다.
 
 Project quantpilot {
   database_type: 'PostgreSQL'
   Note: 'QuantPilot 데이터 모델. users, 이메일 인증 기록(email_verifications), 관심 종목(watchlist_items), 포트폴리오(portfolios)와 항목(portfolio_items)을 정의한다.'
+}
+
+Table quantpilot.portfolio_weight_ranges {
+  actual_id uuid [not null, ref: > quantpilot.portfolios.id, note: '실제 투자. ON DELETE CASCADE']
+  plan_id uuid [not null, ref: > quantpilot.portfolios.id, note: '목표 투자 계획. ON DELETE CASCADE']
+  symbol varchar(20) [not null]
+  tolerance numeric(5,2) [not null, note: '0~100 %p. CHECK (tolerance BETWEEN 0 AND 100)']
+
+  indexes {
+    (actual_id, plan_id, symbol) [pk]
+    plan_id [name: 'ix_portfolio_weight_ranges_plan']
+  }
+
+  Note: '같은 사용자의 실제 투자 및 목표 투자 계획 조합별 허용 차이(QP-45). CHECK (actual_id <> plan_id).'
 }
 
 Table quantpilot.users {

@@ -20,6 +20,7 @@ import com.github.marcel615.quantpilot.analysis.exception.InvalidConditionsExcep
 import com.github.marcel615.quantpilot.global.exception.BusinessException;
 import com.github.marcel615.quantpilot.global.exception.ErrorCode;
 import com.github.marcel615.quantpilot.global.exception.FieldError;
+import com.github.marcel615.quantpilot.portfolio.dto.Rebalancing;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -104,6 +105,10 @@ public class AnalyticsClient {
     /** Values the holdings at the latest completed close of each symbol; symbols without a price stay unpriced. */
     public HoldingsPerformanceResponse valueHoldings(HoldingsValuationRequest request) {
         return postPriced("/holdings-valuation", request, HoldingsPerformanceResponse.class);
+    }
+
+    public Rebalancing.Report rebalance(Rebalancing.Calculation request) {
+        return postPriced("/portfolio-rebalancing", request, Rebalancing.Report.class);
     }
 
     public RecommendationResponse recommend(ConditionsRequest request) {

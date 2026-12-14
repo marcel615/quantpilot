@@ -74,6 +74,8 @@ public enum ErrorCode {
         "이미 실제 투자로 전환한 투자 계획입니다. 전환한 실제 투자를 삭제하면 다시 전환할 수 있습니다."),
     PORTFOLIO_NO_HOLDINGS(HttpStatus.CONFLICT, "PORTFOLIO_NO_HOLDINGS",
         "등록한 실제 보유 자산이 없습니다. 보유 자산을 먼저 등록해 주세요."),
+    PORTFOLIO_INVALID_REBALANCING(HttpStatus.BAD_REQUEST, "PORTFOLIO_INVALID_REBALANCING",
+        "리밸런싱 입력값을 확인해 주세요."),
     EMAIL_DELIVERY_FAILED(HttpStatus.BAD_GATEWAY, "AUTH_EMAIL_DELIVERY_FAILED",
         "인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "SERVER_INTERNAL_ERROR",

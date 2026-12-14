@@ -1,20 +1,12 @@
 import { AccountPanel } from '../features/auth/index';
 import { Action, Card } from '../shared/Panel';
 
-export function Alerts() {
-  return (
-    <Card title="표시할 알림이 없습니다">
-      <p>목표 비중 이탈 알림은 연결 전입니다.</p>
-    </Card>
-  );
-}
-
 export function Settings() {
   return (
     <>
       <AccountPanel />
       <Card title="환경 설정">
-        <p>알림 설정은 연결 전입니다.</p>
+        <Action to="/portfolios/rebalancing">목표 비중 이탈 허용 범위 설정</Action>
       </Card>
     </>
   );

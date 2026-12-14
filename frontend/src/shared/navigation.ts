@@ -12,6 +12,7 @@ export type RoutePath =
   | '/portfolios/plan'
   | '/portfolios/holdings'
   | '/portfolios/management'
+  | '/portfolios/rebalancing'
   | '/alerts'
   | '/settings'
   | '/settings/account'
