@@ -1,0 +1,60 @@
+package com.github.marcel615.quantpilot.analysis.dto.response;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.github.marcel615.quantpilot.analysis.dto.Allocation;
+import com.github.marcel615.quantpilot.analysis.dto.request.BacktestRequest;
+import com.github.marcel615.quantpilot.analysis.dto.response.PortfolioRiskResponse.DataPeriod;
+
+public record BacktestResponse(
+    DataPeriod dataPeriod,
+    List<Strategy> strategies
+) {
+    public record Strategy(
+        String name,
+        List<Allocation> allocations,
+        BigDecimal initialInvestment,
+        BigDecimal monthlyContribution,
+        String rebalance,
+        BigDecimal finalValue,
+        BigDecimal investedCapital,
+        BigDecimal profitLoss,
+        Double timeWeightedReturn,
+        Double maxDrawdown,
+        List<ValuePoint> values
+    ) {
+        private boolean complete(BacktestRequest.Strategy requested, DataPeriod period) {
+            return requested.name().strip().equals(name) && allocations != null
+                && allocations.size() == requested.allocations().size()
+                && allocations.stream().allMatch(row -> row != null && row.symbol() != null
+                    && row.weightPercent() != null)
+                && initialInvestment != null && monthlyContribution != null && rebalance != null
+                && finalValue != null && investedCapital != null && profitLoss != null
+                && timeWeightedReturn != null && Double.isFinite(timeWeightedReturn)
+                && maxDrawdown != null && Double.isFinite(maxDrawdown)
+                && values != null && values.size() == period.tradingDays()
+                && values.stream().allMatch(point -> point != null && point.date() != null && point.value() != null)
+                && values.get(0).date().toString().equals(period.startDate())
+                && values.get(values.size() - 1).date().toString().equals(period.endDate());
+        }
+    }
+
+    public record ValuePoint(LocalDate date, BigDecimal value) {}
+
+    public boolean isComplete(BacktestRequest request) {
+        if (dataPeriod == null || dataPeriod.startDate() == null || dataPeriod.endDate() == null
+            || dataPeriod.tradingDays() == null || dataPeriod.tradingDays() < 2
+            || dataPeriod.returnDays() == null || strategies == null || strategies.size() != request.strategies().size()) {
+            return false;
+        }
+        for (int index = 0; index < strategies.size(); index++) {
+            Strategy strategy = strategies.get(index);
+            if (strategy == null || !strategy.complete(request.strategies().get(index), dataPeriod)) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

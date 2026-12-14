@@ -149,6 +149,7 @@ export function Analysis({
           </Action>
         )}
         <a href={'#' + selectionPath('/market', selectedSymbols)}>종목 목록</a>
+        <Action to="/analysis/backtest">포트폴리오 백테스트</Action>
         <a href="#/analysis/demo">합성 분석 예제</a>
       </div>
     </Card>

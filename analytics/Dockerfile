@@ -8,6 +8,7 @@ COPY conditions/ conditions/
 COPY downside/ downside/
 COPY holdings_performance/ holdings_performance/
 COPY market_data/ market_data/
+COPY portfolio_backtest/ portfolio_backtest/
 COPY portfolio_comparison/ portfolio_comparison/
 COPY portfolio_recommendations/ portfolio_recommendations/
 COPY portfolio_risk/ portfolio_risk/

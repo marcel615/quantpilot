@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Confirmed } from './conditionsModel';
 import { planPath } from '../personal/portfolioModel';
 import { ComparisonResults } from './PortfolioComparison';
+import { recommendedBacktestHref } from './backtestRecommendation';
 import {
   requestRecommendations,
   type Outcome,
@@ -74,6 +75,20 @@ function Results({ report }: { report: RecommendationReport }) {
   const [profile, setProfile] = useState<Recommendation['profile']>();
   const { status, recommendations, pools, selectionPeriod, validationPeriod } = report;
   const selected = recommendations.find((item) => item.profile === profile);
+  const backtestHref =
+    status === 'OK'
+      ? recommendedBacktestHref({
+          selectionEnd: selectionPeriod.endDate,
+          mixes: recommendations.map((item) => ({
+            name: labels[item.profile][0],
+            allocations: item.selection.positions.flatMap((position) =>
+              position.kind === 'ASSET' && position.symbol
+                ? [{ symbol: position.symbol, weightPercent: position.weightPercent }]
+                : [],
+            ),
+          })),
+        })
+      : null;
   return (
     <>
       <p role="status">
@@ -150,6 +165,13 @@ function Results({ report }: { report: RecommendationReport }) {
             );
           })}
         </div>
+      )}
+      {backtestHref && (
+        <p>
+          <a className="action" href={backtestHref}>
+            추천 조합을 백테스트로 비교
+          </a>
+        </p>
       )}
       {selected && (
         <>

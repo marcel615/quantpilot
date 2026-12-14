@@ -8,6 +8,7 @@ export type RoutePath =
   | '/analysis'
   | '/analysis/compare'
   | '/analysis/demo'
+  | '/analysis/backtest'
   | '/portfolios'
   | '/portfolios/plan'
   | '/portfolios/holdings'

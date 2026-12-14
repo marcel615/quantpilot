@@ -4,6 +4,7 @@ import type { RoutePath } from '../shared/navigation';
 import type { SymbolProps } from '../features/market/index';
 import { Analysis } from '../pages/Analysis';
 import AnalysisDemo from '../features/analysis/AnalysisDemo';
+import Backtest from '../features/analysis/Backtest';
 import Rebalancing from '../features/personal/Rebalancing';
 import DriftAlerts from '../features/personal/DriftAlerts';
 import { Account, Login, PasswordReset, SignUp } from '../features/auth/index';
@@ -22,6 +23,7 @@ const screens = {
   '/analysis': { title: '포트폴리오 분석', Screen: Analysis },
   '/analysis/compare': { title: '투자 성향별 추천 비교', Screen: Analysis },
   '/analysis/demo': { title: 'QuantPilot 분석 예제', Screen: AnalysisDemo },
+  '/analysis/backtest': { title: '포트폴리오 백테스트', Screen: Backtest },
   '/portfolios': { title: '내 포트폴리오', Screen: Portfolios },
   '/portfolios/plan': { title: '투자 계획 저장', Screen: InvestmentPlan },
   '/portfolios/holdings': { title: '실제 보유 자산 등록', Screen: Holdings },

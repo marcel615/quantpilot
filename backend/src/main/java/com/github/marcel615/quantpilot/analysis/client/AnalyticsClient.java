@@ -6,10 +6,12 @@ import java.util.List;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.marcel615.quantpilot.analysis.dto.request.BacktestRequest;
 import com.github.marcel615.quantpilot.analysis.dto.request.ComparisonRequest;
 import com.github.marcel615.quantpilot.analysis.dto.request.ConditionsRequest;
 import com.github.marcel615.quantpilot.analysis.dto.request.HoldingsValuationRequest;
 import com.github.marcel615.quantpilot.analysis.dto.response.AnalysisDemoResponse;
+import com.github.marcel615.quantpilot.analysis.dto.response.BacktestResponse;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConditionErrors;
 import com.github.marcel615.quantpilot.analysis.dto.response.ConfirmedConditions;
 import com.github.marcel615.quantpilot.analysis.dto.response.HoldingsPerformanceResponse;
@@ -100,6 +102,10 @@ public class AnalyticsClient {
     /** Fetches prices and compares the portfolios; a rejection or data shortage becomes the matching error. */
     public PortfolioComparisonResponse compare(ComparisonRequest request) {
         return postPriced("/portfolio-comparison", request, PortfolioComparisonResponse.class);
+    }
+
+    public BacktestResponse backtest(BacktestRequest request) {
+        return postPriced("/portfolio-backtest", request, BacktestResponse.class);
     }
 
     /** Values the holdings at the latest completed close of each symbol; symbols without a price stay unpriced. */
