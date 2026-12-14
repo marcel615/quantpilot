@@ -4,10 +4,12 @@ import type { RoutePath } from '../shared/navigation';
 import type { SymbolProps } from '../features/market/index';
 import { Analysis } from '../pages/Analysis';
 import AnalysisDemo from '../features/analysis/AnalysisDemo';
+import Rebalancing from '../features/personal/Rebalancing';
+import DriftAlerts from '../features/personal/DriftAlerts';
 import { Account, Login, PasswordReset, SignUp } from '../features/auth/index';
 import { Dashboard } from '../pages/Dashboard';
 import { Market, MarketDetail, Watchlist } from '../pages/Market';
-import { Alerts, NotFound, Settings } from '../pages/OtherScreens';
+import { NotFound, Settings } from '../pages/OtherScreens';
 import { Holdings, InvestmentPlan, PortfolioManagement, Portfolios } from '../pages/Portfolios';
 
 type ScreenDefinition = { title: string; Screen: ComponentType<SymbolProps> };
@@ -24,7 +26,8 @@ const screens = {
   '/portfolios/plan': { title: '투자 계획 저장', Screen: InvestmentPlan },
   '/portfolios/holdings': { title: '실제 보유 자산 등록', Screen: Holdings },
   '/portfolios/management': { title: '성과·비중 관리', Screen: PortfolioManagement },
-  '/alerts': { title: '알림', Screen: Alerts },
+  '/portfolios/rebalancing': { title: '포트폴리오 리밸런싱', Screen: Rebalancing },
+  '/alerts': { title: '알림', Screen: DriftAlerts },
   '/settings': { title: '설정', Screen: Settings },
   '/settings/account': { title: '계정 관리', Screen: Account },
   '/signup': { title: '회원가입', Screen: SignUp },

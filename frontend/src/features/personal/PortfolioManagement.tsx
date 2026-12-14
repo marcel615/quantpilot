@@ -76,6 +76,7 @@ function Management() {
         <InclusionComparison />
       )}
       <div className="actions">
+        <Action to="/portfolios/rebalancing">리밸런싱 조정안 및 비중 이탈 설정</Action>
         <button type="button" className="secondary-button" onClick={reload}>
           성과 다시 불러오기
         </button>
