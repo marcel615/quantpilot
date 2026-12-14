@@ -54,6 +54,8 @@ Vite가 표시한 로컬 주소에서 대시보드를 엽니다. 기존 합성 �
 
 조건을 확정하면 위험 분석 아래에 **편입 성과 비교**도 나타납니다(위험 분석을 먼저 실행하지 않아도 됩니다). 비중 조정안, 현금 보유, 신규 종목 후보, 직접 입력한 조합을 최대 5개까지 추가한 뒤 **성과 비교 실행**을 선택하면 React가 `POST /api/analysis/comparison`을 호출하고, Spring Boot가 모든 종목의 지원 여부를 확인해 Python Analytics의 `POST /portfolio-comparison`으로 전달합니다. 기존 조합과 모든 비교 조합이 같은 거래일의 분할조정 종가(배당 제외)로 일별 목표 비중을 유지한다고 가정해 누적 수익률·연환산 변동성·최대 낙폭을 비교하고 차이를 %p로 보여줍니다. 후보 편입은 같은 비중의 현금과 비교해 위험 자산 비중 감소 효과와 신규 종목의 추가 효과를 나눕니다. 위험 분석과 같은 Alpaca 자격 증명이 필요하며 규칙은 [분석 명세](specs/analytics-spec.md#포트폴리오-편입-성과-비교)를 따릅니다. Analytics 단독으로는 `cd analytics`, `python -m portfolio_comparison --request 요청.json`으로 같은 계산을 확인할 수 있습니다.
 
+포트폴리오 분석의 **포트폴리오 백테스트**에서는 공통 기간에 초기 투자금·월 투자금·종목 비중·리밸런싱 주기가 다른 조합을 비교합니다. 투자 성향별 추천의 결과에서도 조합을 가져올 수 있습니다. 기존 Alpaca IEX 자격 증명을 사용하며 모든 종목에 완료 거래일 21일 이상의 가격이 필요합니다. 자산 가치, 투자 원금, 손익, 시간가중 수익률과 최대 낙폭을 보여줍니다. [분석 명세](specs/analytics-spec.md#포트폴리오-백테스트)
+
 백엔드 빌드와 테스트는 `backend/`에서 Windows PowerShell의 `.\gradlew.bat clean build` 또는 macOS·Linux의 `./gradlew clean build`로 실행합니다. 테스트만 실행하려면 Wrapper에 `test`를 전달합니다. 프론트엔드 타입 검사는 `frontend/`에서 `npm run typecheck`로 실행합니다. `npm run build`는 타입 검사와 Vite 프로덕션 빌드를 순서대로 실행합니다.
 
 ### PR 품질 검사

@@ -14,6 +14,8 @@ from conditions.portfolio import ConditionError, InvalidConditions, resolve_cond
 from holdings_performance.rebalancing import rebalance
 from holdings_performance.request import parse_request
 from holdings_performance.service import value_holdings
+from portfolio_backtest.request import parse_request as parse_backtest
+from portfolio_backtest.service import CalculationFailed, backtest
 from portfolio_comparison.scenarios import parse_scenarios
 from portfolio_comparison.service import compare_portfolios
 from portfolio_recommendations.service import recommend
@@ -36,6 +38,7 @@ POST_PATHS = (
     "/portfolio-recommendations",
     "/holdings-valuation",
     "/portfolio-rebalancing",
+    "/portfolio-backtest",
 )
 
 
@@ -85,10 +88,22 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                 self.send_priced(
                     lambda: recommend(conditions, self.price_reader(), new_york_today())
                 )
+            elif self.path == "/portfolio-backtest":
+                market_day = new_york_today()
+                simulation = parse_backtest(payload, market_day)
+                self.send_priced(
+                    lambda: backtest(simulation, self.price_reader(), market_day),
+                    exact=True,
+                )
             else:
                 self.compare(payload, today)
         except InvalidConditions as invalid:
             self.send_errors(HTTPStatus.UNPROCESSABLE_ENTITY, invalid.errors)
+        except CalculationFailed:
+            self.send_errors(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                [ConditionError("body", "백테스트 계산을 완료하지 못했습니다.")],
+            )
 
     def analyze_risk(self, payload: object, today: date) -> None:
         request = payload if isinstance(payload, dict) else {}

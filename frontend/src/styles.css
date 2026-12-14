@@ -327,7 +327,9 @@ dd {
 }
 
 .conditions input[type="date"],
-.conditions input[type="text"] {
+.conditions input[type="text"],
+.backtest-form input[type="number"],
+.backtest-form select {
   font: inherit;
   color: inherit;
   background: white;

@@ -9,6 +9,8 @@
 !market_data/*.py
 !conditions/
 !conditions/*.py
+!portfolio_backtest/
+!portfolio_backtest/*.py
 !portfolio_comparison/
 !portfolio_comparison/*.py
 !portfolio_recommendations/

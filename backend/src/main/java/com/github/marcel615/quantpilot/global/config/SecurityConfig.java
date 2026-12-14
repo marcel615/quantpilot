@@ -35,7 +35,8 @@ public class SecurityConfig {
         "/api/analysis/conditions",
         "/api/analysis/risk",
         "/api/analysis/comparison",
-        "/api/analysis/recommendations"
+        "/api/analysis/recommendations",
+        "/api/analysis/backtest"
     };
 
     @Bean

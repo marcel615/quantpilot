@@ -45,7 +45,7 @@ export function App() {
         <p role="status">선택 종목을 확인할 수 없습니다. 링크의 선택을 유지합니다.</p>
       )}
       <Screen
-        key={comparing ? '/analysis' : path}
+        key={comparing ? '/analysis' : path === '/analysis/backtest' ? location : path}
         comparing={comparing}
         symbol={symbol}
         selectedSymbols={selectedSymbols}
