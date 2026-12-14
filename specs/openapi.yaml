@@ -719,7 +719,7 @@ paths:
       description: |
         한 사용자는 포트폴리오를 20개까지, 이름은 대소문자 구분 없이 사용자 안에서 유일하게 둘 수 있다(409 `PORTFOLIO_LIMIT_EXCEEDED`, `PORTFOLIO_NAME_TAKEN`).
         항목은 1~40개이며 종목은 종목 목록에 있고 서로 달라야 한다. 투자 계획은 종목마다 `targetWeightPercent`(0 초과 100 이하, 소수 둘째 자리까지)만 보내며 합계는 정확히 100이다.
-        실제 투자는 종목마다 `quantity`(0 초과, 소수 8자리까지)와 `averagePrice`(0 초과, USD, 소수 4자리까지)를 보내며 목표 비중은 보내지 않는다.
+        실제 투자는 종목마다 `quantity`(0 초과, 소수 8자리까지)와 `averagePrice`(0 초과, USD, 소수 4자리까지)를 각각 유효숫자 15자리 이하로 보내고(브라우저가 정확히 다룰 수 있는 범위), 이어서를 보내며 목표 비중은 보내지 않는다.
         위반은 모아서 400 `REQUEST_INVALID`로 돌려주며 `errors[].field`는 `name`, `items`, `items[i].symbol`, `items[i].targetWeightPercent`, `items[i].quantity`, `items[i].averagePrice`다. 위반이 있으면 아무것도 저장하지 않는다.
         투자 계획은 실제 자산에 합산하지 않으며 추천을 저장해도 매수한 것으로 기록하지 않는다.
       security:
@@ -1369,8 +1369,8 @@ components:
       properties:
         symbol: {type: string}
         targetWeightPercent: {type: number, maximum: 100, description: '%, 0 초과 소수 둘째 자리까지'}
-        quantity: {type: number, description: '보유 수량, 0 초과 소수 8자리까지'}
-        averagePrice: {type: number, description: '평균 매입가(USD), 0 초과 소수 4자리까지'}
+        quantity: {type: number, description: '보유 수량, 0 초과 소수 8자리까지, 유효숫자 15자리 이하'}
+        averagePrice: {type: number, description: '평균 매입가(USD), 0 초과 소수 4자리까지, 유효숫자 15자리 이하'}
     Portfolio:
       type: object
       required: [id, kind, name, convertedPortfolioId, createdAt, updatedAt, items]

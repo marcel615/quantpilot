@@ -156,24 +156,14 @@ function Results({ report }: { report: RecommendationReport }) {
           <h4>
             {labels[selected.profile][0]} · {selected.symbol} {selected.weightPercent}% 편입
           </h4>
-          <p>
-            <a
-              className="action"
-              href={
-                '#' +
-                planPath(
-                  `${labels[selected.profile][0]} ${selected.symbol} ${selected.weightPercent}%`,
-                  selected.selection.positions.flatMap((position) =>
-                    position.kind === 'ASSET' && position.symbol
-                      ? [{ symbol: position.symbol, weightPercent: position.weightPercent }]
-                      : [],
-                  ),
-                )
-              }
-            >
-              이 조합을 투자 계획으로 저장
-            </a>
-          </p>
+          <SavePlanLink
+            name={`${labels[selected.profile][0]} ${selected.symbol} ${selected.weightPercent}%`}
+            positions={selected.selection.positions.flatMap((position) =>
+              position.kind === 'ASSET' && position.symbol
+                ? [{ symbol: position.symbol, weightPercent: position.weightPercent }]
+                : [],
+            )}
+          />
           <p className="market-note">
             저장하는 것은 목표 비중뿐이며 실제 매수로 기록되지 않습니다.
           </p>
@@ -215,5 +205,26 @@ function Results({ report }: { report: RecommendationReport }) {
         </>
       )}
     </>
+  );
+}
+
+// The selected composition as an investment plan; a plan holds up to 40 assets and totals exactly 100%.
+function SavePlanLink({
+  name,
+  positions,
+}: {
+  name: string;
+  positions: readonly { symbol: string; weightPercent: number }[];
+}) {
+  const path = planPath(name, positions);
+  if (path === null) {
+    return <p>이 조합은 종목이 40개를 넘어 투자 계획으로 저장할 수 없습니다.</p>;
+  }
+  return (
+    <p>
+      <a className="action" href={'#' + path}>
+        이 조합을 투자 계획으로 저장
+      </a>
+    </p>
   );
 }

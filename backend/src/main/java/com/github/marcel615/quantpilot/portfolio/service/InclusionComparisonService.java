@@ -14,6 +14,7 @@ import com.github.marcel615.quantpilot.analysis.dto.response.HoldingsPerformance
 import com.github.marcel615.quantpilot.analysis.dto.response.PortfolioComparisonResponse;
 import com.github.marcel615.quantpilot.analysis.exception.InvalidConditionsException;
 import com.github.marcel615.quantpilot.analysis.service.PortfolioComparisonService;
+import com.github.marcel615.quantpilot.auth.service.AccountGuard;
 import com.github.marcel615.quantpilot.global.exception.BusinessException;
 import com.github.marcel615.quantpilot.global.exception.ErrorCode;
 import com.github.marcel615.quantpilot.global.exception.FieldError;
@@ -38,10 +39,12 @@ public class InclusionComparisonService {
     private static final int MAX_CANDIDATES = 5;
     private static final String CANDIDATES_FIELD = "scenarios[0].candidates";
 
+    private final AccountGuard accounts;
     private final PortfolioPerformanceService performance;
     private final PortfolioComparisonService comparison;
 
     public InclusionComparisonResponse compare(AuthenticatedUser principal, InclusionComparisonRequest request) {
+        accounts.require(principal);
         validate(request);
         HoldingsPerformanceResponse valued = performance.performance(principal);
         if (valued.consolidated() == null) {
@@ -115,6 +118,10 @@ public class InclusionComparisonService {
         if (!unpriced.isEmpty()) {
             return new BusinessException(ErrorCode.INSUFFICIENT_ANALYSIS_DATA, List.of(new FieldError("holdings",
                 "최근 가격을 확인할 수 없는 보유 종목이 있어 비교할 수 없습니다: " + String.join(", ", unpriced))));
+        }
+        if (valued.consolidated().totals().marketValue().signum() == 0) {
+            return new BusinessException(ErrorCode.INSUFFICIENT_ANALYSIS_DATA, List.of(new FieldError("holdings",
+                "보유 자산의 평가금액이 0이어서 현재 비중을 정할 수 없습니다.")));
         }
         return new InvalidConditionsException(List.of(new FieldError("holdings",
             "서로 다른 보유 종목이 40개를 넘어 비교할 수 없습니다. 보유 자산을 정리한 뒤 다시 시도해 주세요.")));

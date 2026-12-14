@@ -6,6 +6,9 @@ import {
   emptyLine,
   placeServerErrors,
   planPath,
+  planWeights,
+  plain,
+  parseQuantity,
   planPrefill,
   type Line,
 } from './portfolioModel';
@@ -118,7 +121,7 @@ it('hands a recommendation over as an address and reads it back', () => {
   expect(path).toBe(
     '/portfolios/plan?name=%EA%B7%A0%ED%98%95%ED%98%95%20QQQ%2010%25&item=QQQ:10&item=SPY:90',
   );
-  const prefill = planPrefill(path.split('?')[1]);
+  const prefill = planPrefill(path!.split('?')[1]);
   expect(prefill?.name).toBe('균형형 QQQ 10%');
   expect(prefill?.lines.map((line) => [line.symbol, line.weight])).toEqual([
     ['QQQ', '10'],
@@ -130,4 +133,35 @@ it('ignores malformed items of an address', () => {
   expect(planPrefill('item=bad!:10&item=SPY:x&item=SPY:1:2')).toBeNull();
   expect(planPrefill('')).toBeNull();
   expect(planPrefill('item=SPY:100&item=nope')?.lines).toHaveLength(1);
+});
+
+it('turns a composition whose rounded shares miss 100% into a plan that totals exactly 100%', () => {
+  // 33.34 + 33.33 + 33.33 plus the 10% candidate, each scaled by 0.9, rounds to 100.01% when typed back.
+  const rounded = planWeights([30.01, 30, 30, 10]);
+  expect(rounded.map(Number).map(Math.round)).toEqual([30, 30, 30, 10]);
+  const hundredths = (weights: string[]) =>
+    weights.reduce((sum, weight) => sum + Math.round(Number(weight) * 100), 0);
+  expect(hundredths(rounded)).toBe(10000);
+  // A cash share left out of the positions is spread in proportion.
+  expect(planWeights([45, 45])).toEqual(['50', '50']);
+  expect(hundredths(planWeights([33.34, 33.33, 33.33]))).toBe(10000);
+  expect(hundredths(planWeights([99.99, 0.004]))).toBe(10000);
+});
+
+it('refuses a composition a plan cannot hold', () => {
+  const many = Array.from({ length: 41 }, (_, index) => ({
+    symbol: `S${index}`,
+    weightPercent: 1,
+  }));
+  expect(planPath('n', many)).toBeNull();
+  expect(planPath('n', many.slice(0, 40))).not.toBeNull();
+});
+
+it('keeps only the digits a number holds exactly and writes small values plainly', () => {
+  expect(parseQuantity('1000000000.00000001')).toBe('유효숫자는 15자리까지 입력할 수 있습니다.');
+  expect(parseQuantity('999999999999')).toBe(999999999999);
+  expect(parseQuantity('0.00000001')).toBe(0.00000001);
+  expect(plain(0.00000001)).toBe('0.00000001');
+  expect(plain(2.5)).toBe('2.5');
+  expect(plain(100)).toBe('100');
 });

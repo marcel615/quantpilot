@@ -19,20 +19,33 @@ export type WatchlistState = {
 export function useWatchlist(): WatchlistState {
   const { auth, signedOut } = useAuth();
   const signedIn = auth.status === 'signedIn';
-  const [symbols, setSymbols] = useState<ReadonlySet<string> | null>(null);
+  const userId = auth.status === 'signedIn' ? auth.user.id : null;
+  // The list belongs to the account it was read for; after another account signs in it is unknown again.
+  const [owned, setOwned] = useState<{ userId: string; symbols: ReadonlySet<string> } | null>(null);
+  const symbols = owned !== null && owned.userId === userId ? owned.symbols : null;
+  const setSymbols = useCallback(
+    (update: (current: ReadonlySet<string>) => ReadonlySet<string>) =>
+      setOwned((current) =>
+        current === null || current.userId !== userId
+          ? current
+          : { userId: current.userId, symbols: update(current.symbols) },
+      ),
+    [userId],
+  );
   const [loadFailed, setLoadFailed] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [working, setBusy] = useState<{ userId: string; symbol: string } | null>(null);
+  const busy = working !== null && working.userId === userId ? working.symbol : null;
   const [notice, setNotice] = useState<WatchlistState['notice']>(null);
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (userId === null) return;
     const controller = new AbortController();
     listWatchlist(controller.signal)
       .then((outcome) => {
         if (controller.signal.aborted) return;
         if (outcome.status === 'ok') {
-          setSymbols(new Set(outcome.data.items.map((item) => item.symbol)));
+          setOwned({ userId, symbols: new Set(outcome.data.items.map((item) => item.symbol)) });
           setLoadFailed(false);
         } else if (outcome.status === 'signedOut') signedOut();
         else setLoadFailed(true);
@@ -41,16 +54,23 @@ export function useWatchlist(): WatchlistState {
         if (!controller.signal.aborted) setLoadFailed(true);
       });
     return () => controller.abort();
-  }, [signedIn, signedOut]);
+  }, [userId, signedOut]);
 
-  useEffect(() => () => pending.current?.abort(), []);
+  // A request begun for the previous account must not answer for the new one.
+  useEffect(
+    () => () => {
+      pending.current?.abort();
+      pending.current = null;
+    },
+    [userId],
+  );
 
   const toggle = useCallback(
     (symbol: string) => {
-      if (symbols === null || pending.current) return;
+      if (symbols === null || userId === null || pending.current) return;
       const controller = new AbortController();
       pending.current = controller;
-      setBusy(symbol);
+      setBusy({ userId, symbol });
       setNotice(null);
       const registered = symbols.has(symbol);
       const change = (add: boolean) => {
@@ -85,7 +105,7 @@ export function useWatchlist(): WatchlistState {
           }
         });
     },
-    [symbols, signedOut],
+    [symbols, userId, setSymbols, signedOut],
   );
 
   return { signedIn, symbols, loadFailed, busy, notice, toggle };

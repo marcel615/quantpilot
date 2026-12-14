@@ -26,6 +26,7 @@ class _Position:
     symbol: str
     quantity: Decimal
     cost: Decimal
+    exact_cost: Decimal
     price: Decimal | None
     price_date: date | None
     value: Decimal | None
@@ -55,6 +56,7 @@ def value_portfolios(
                     holding.symbol,
                     holding.quantity,
                     money(holding.quantity * holding.average_price),
+                    holding.quantity * holding.average_price,
                     None if quote is None else quote.close,
                     None if quote is None else quote.day,
                     None if quote is None else money(holding.quantity * quote.close),
@@ -109,6 +111,7 @@ def _merge(positions: Sequence[_Position]) -> list[_Position]:
                 position.symbol,
                 held.quantity + position.quantity,
                 held.cost + position.cost,
+                held.exact_cost + position.exact_cost,
                 position.price,
                 position.price_date,
                 None
@@ -180,7 +183,8 @@ def _holding_row(
         "symbol": position.symbol,
         "sector": sectors.get(position.symbol) or UNCLASSIFIED,
         "quantity": position.quantity,
-        "averagePrice": (position.cost / position.quantity).quantize(
+        # From the unrounded cost, so a tiny holding keeps the price it was entered with.
+        "averagePrice": (position.exact_cost / position.quantity).quantize(
             Decimal("0.0001"), rounding=ROUND_HALF_UP
         ),
         "cost": position.cost,
@@ -228,6 +232,10 @@ def _analysis_allocations(
     holdings = consolidated["holdings"]
     if consolidated["unpriced"] or not 0 < len(holdings) <= MAX_ANALYSIS_SYMBOLS:
         return None
+    if consolidated["totals"]["marketValue"] <= 0:
+        return (
+            None  # holdings worth less than a cent in total have no weights to compare
+        )
     weights = percent_allocations([holding["marketValue"] for holding in holdings])
     return [
         {"symbol": holding["symbol"], "weightPercent": weight}

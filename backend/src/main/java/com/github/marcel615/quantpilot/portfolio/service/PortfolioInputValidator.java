@@ -29,6 +29,8 @@ class PortfolioInputValidator {
     static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     // Bounds of the numeric columns and of the analysis service, whichever is stricter.
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999999");
+    // Browsers hold a number exactly up to about fifteen significant digits, so more would be saved as another value.
+    private static final int MAX_DIGITS = 15;
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000");
     private static final Pattern SYMBOL = Pattern.compile("[A-Z0-9]{1,12}([.-][A-Z0-9]{1,4})?");
 
@@ -76,9 +78,9 @@ class PortfolioInputValidator {
                 }
             } else {
                 BigDecimal quantity = bounded(item.quantity(), MAX_QUANTITY, 8, prefix + "quantity",
-                    "보유 수량은 0 초과이고 소수 여덟째 자리까지의 숫자여야 합니다.", errors);
+                    "보유 수량은 0 초과, 유효숫자 15자리 이하이고 소수 여덟째 자리까지의 숫자여야 합니다.", errors);
                 BigDecimal price = bounded(item.averagePrice(), MAX_PRICE, 4, prefix + "averagePrice",
-                    "평균 매입 가격은 0 초과이고 소수 넷째 자리까지의 숫자여야 합니다.", errors);
+                    "평균 매입 가격은 0 초과, 유효숫자 15자리 이하이고 소수 넷째 자리까지의 숫자여야 합니다.", errors);
                 unused(item.targetWeightPercent(), prefix + "targetWeightPercent",
                     "실제 투자에는 목표 비중이 없습니다.", errors);
                 if (errors.size() == before && quantity != null && price != null) {
@@ -107,7 +109,7 @@ class PortfolioInputValidator {
     private static BigDecimal bounded(BigDecimal value, BigDecimal maximum, int scale, String field, String message,
         List<FieldError> errors) {
         if (value == null || value.signum() <= 0 || value.compareTo(maximum) > 0
-            || value.stripTrailingZeros().scale() > scale) {
+            || value.stripTrailingZeros().scale() > scale || value.stripTrailingZeros().precision() > MAX_DIGITS) {
             errors.add(new FieldError(field, message));
             return null;
         }

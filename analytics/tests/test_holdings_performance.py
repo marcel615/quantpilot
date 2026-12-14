@@ -17,9 +17,7 @@ from market_data.alpaca import DataError
 from portfolio_risk.service import DataSourceUnavailable
 
 # New York sessions of the two weeks before Monday 2026-12-14.
-SESSIONS = [
-    date(2026, 12, day) for day in (1, 2, 3, 4, 7, 8, 9, 10, 11)
-]
+SESSIONS = [date(2026, 12, day) for day in (1, 2, 3, 4, 7, 8, 9, 10, 11)]
 TODAY = date(2026, 12, 14)
 LAST = SESSIONS[-1]
 
@@ -54,7 +52,9 @@ class FakeAlpaca:
                     "v": 1000,
                 }
                 for day, close in sorted(self.closes.get(symbol, {}).items())
-                if str(params["start"])[:10] <= day.isoformat() <= str(params["end"])[:10]
+                if str(params["start"])[:10]
+                <= day.isoformat()
+                <= str(params["end"])[:10]
             ]
         return json.dumps({"bars": bars, "next_page_token": None})
 
@@ -66,7 +66,8 @@ def priced(symbol_closes):
 def request(portfolios, sectors=None):
     return parse_request(
         json.loads(
-            json.dumps({"portfolios": portfolios, "sectors": sectors or {}}), parse_float=Decimal
+            json.dumps({"portfolios": portfolios, "sectors": sectors or {}}),
+            parse_float=Decimal,
         )
     )
 
@@ -101,13 +102,23 @@ class ValuationTests(TestCase):
         self.assertEqual(first["totals"]["unrealizedPnl"], Decimal("75.50"))
         self.assertEqual(first["totals"]["returnPercent"], Decimal("10.06"))
         aaa, bbb = first["holdings"]
-        self.assertEqual((aaa["symbol"], aaa["marketValue"], aaa["unrealizedPnl"]), ("AAA", Decimal("600.00"), Decimal("100.00")))
+        self.assertEqual(
+            (aaa["symbol"], aaa["marketValue"], aaa["unrealizedPnl"]),
+            ("AAA", Decimal("600.00"), Decimal("100.00")),
+        )
         self.assertEqual(aaa["returnPercent"], Decimal("20.00"))
         self.assertEqual(aaa["weightPercent"], Decimal("72.64"))
-        self.assertEqual((bbb["unrealizedPnl"], bbb["returnPercent"]), (Decimal("-24.50"), Decimal("-9.78")))
-        self.assertEqual([row["sector"] for row in first["sectors"]], ["Technology", "미분류"])
+        self.assertEqual(
+            (bbb["unrealizedPnl"], bbb["returnPercent"]),
+            (Decimal("-24.50"), Decimal("-9.78")),
+        )
+        self.assertEqual(
+            [row["sector"] for row in first["sectors"]], ["Technology", "미분류"]
+        )
         top = first["concentration"]
-        self.assertEqual(top["topSymbol"], {"symbol": "AAA", "weightPercent": Decimal("72.64")})
+        self.assertEqual(
+            top["topSymbol"], {"symbol": "AAA", "weightPercent": Decimal("72.64")}
+        )
         # (600/826)^2 + (226/826)^2
         self.assertEqual(top["symbolHerfindahl"], Decimal("0.6025"))
 
@@ -165,8 +176,13 @@ class ValuationTests(TestCase):
             priced({"AAA": 1, "BBB": 1, "CCC": 1}),
         )
 
-        weights = [row["weightPercent"] for row in result["consolidated"]["analysisAllocations"]]
-        self.assertEqual(sorted(weights), [Decimal("33.33"), Decimal("33.33"), Decimal("33.34")])
+        weights = [
+            row["weightPercent"]
+            for row in result["consolidated"]["analysisAllocations"]
+        ]
+        self.assertEqual(
+            sorted(weights), [Decimal("33.33"), Decimal("33.33"), Decimal("33.34")]
+        )
         self.assertEqual(sum(weights), Decimal(100))
 
     def test_percent_allocations_keep_a_tiny_holding_above_zero(self):
@@ -193,14 +209,43 @@ class ValuationTests(TestCase):
 
         self.assertEqual(len(quotes), 120)
         bars = [params for url, params in fake.calls if url == alpaca.BARS_URL]
-        self.assertEqual([len(params["symbols"].split(",")) for params in bars], [50, 50, 20])
+        self.assertEqual(
+            [len(params["symbols"].split(",")) for params in bars], [50, 50, 20]
+        )
+
+    def test_a_tiny_holding_keeps_its_entered_price_and_has_no_weights(self):
+        result = self.value(
+            [portfolio("p", "N", ("AAA", 0.00000001, 100))], priced({"AAA": 100})
+        )
+
+        (only,) = result["portfolios"]
+        (row,) = only["holdings"]
+        self.assertEqual(row["averagePrice"], Decimal("100.0000"))
+        self.assertEqual(row["marketValue"], Decimal("0.00"))
+        self.assertEqual(
+            result["consolidated"]["totals"]["marketValue"], Decimal("0.00")
+        )
+        self.assertIsNone(result["consolidated"]["analysisAllocations"])
+
+    def test_the_window_counts_back_from_the_valuation_day_over_a_long_weekend(self):
+        # Monday 2026-12-14: the valuation day is Friday 12-11, and Friday 11-27 is exactly 14 days before it.
+        sessions = [date(2026, 11, 25), date(2026, 11, 27)] + SESSIONS[-1:]
+        fake = FakeAlpaca({"OLD": {date(2026, 11, 27): 5}, "NEW": {LAST: 7}}, sessions)
+
+        as_of, quotes = latest_closes(["OLD", "NEW"], fake, TODAY)
+
+        self.assertEqual(as_of, LAST)
+        self.assertEqual(quotes["OLD"].day, date(2026, 11, 27))
+        self.assertNotIn(date(2026, 11, 25), [quotes[s].day for s in quotes])
 
     def test_provider_failures_are_not_valuations(self):
         def failing(url, params):
             raise DataError("Alpaca HTTP 503")
 
         with self.assertRaises(DataSourceUnavailable):
-            value_holdings(request([portfolio("p", "A", ("AAA", 1, 1))]), failing, TODAY)
+            value_holdings(
+                request([portfolio("p", "A", ("AAA", 1, 1))]), failing, TODAY
+            )
 
     def test_a_calendar_without_sessions_is_unavailable(self):
         with self.assertRaises(DataSourceUnavailable):
@@ -221,7 +266,11 @@ class RequestTests(TestCase):
                     "name": "",
                     "holdings": [
                         {"symbol": "aaa", "quantity": 0, "averagePrice": "5"},
-                        {"symbol": "BBB", "quantity": 1.123456789, "averagePrice": 1.00001},
+                        {
+                            "symbol": "BBB",
+                            "quantity": 1.123456789,
+                            "averagePrice": 1.00001,
+                        },
                         {"symbol": "CCC", "quantity": True, "averagePrice": 1},
                         {"symbol": "DDD", "quantity": 1, "averagePrice": 1},
                         {"symbol": "DDD", "quantity": 1, "averagePrice": 1},
@@ -250,17 +299,29 @@ class RequestTests(TestCase):
         self.assertEqual(self.errors({"portfolios": []}), {"portfolios"})
         self.assertEqual(self.errors({}), {"portfolios"})
         empty = {"id": "p", "name": "n", "holdings": []}
-        self.assertEqual(self.errors({"portfolios": [empty]}), {"portfolios[0].holdings"})
-        many = {"id": "p", "name": "n", "holdings": [
-            {"symbol": f"S{index}", "quantity": 1, "averagePrice": 1} for index in range(41)
-        ]}
-        self.assertEqual(self.errors({"portfolios": [many]}), {"portfolios[0].holdings"})
+        self.assertEqual(
+            self.errors({"portfolios": [empty]}), {"portfolios[0].holdings"}
+        )
+        many = {
+            "id": "p",
+            "name": "n",
+            "holdings": [
+                {"symbol": f"S{index}", "quantity": 1, "averagePrice": 1}
+                for index in range(41)
+            ],
+        }
+        self.assertEqual(
+            self.errors({"portfolios": [many]}), {"portfolios[0].holdings"}
+        )
 
     def test_fractional_quantities_and_cent_fractions_are_exact(self):
         parsed = request([portfolio("p", "n", ("AAA", 0.12345678, 12.3456))])
 
         holding = parsed.portfolios[0].holdings[0]
-        self.assertEqual((holding.quantity, holding.average_price), (Decimal("0.12345678"), Decimal("12.3456")))
+        self.assertEqual(
+            (holding.quantity, holding.average_price),
+            (Decimal("0.12345678"), Decimal("12.3456")),
+        )
 
 
 class ValuationServerTests(TestCase):
@@ -286,7 +347,8 @@ class ValuationServerTests(TestCase):
 
     def post(self, body):
         request_ = Request(
-            self.url + "/holdings-valuation", data=json.dumps(body).encode("utf-8"),
+            self.url + "/holdings-valuation",
+            data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"},
         )
         try:
@@ -303,17 +365,59 @@ class ValuationServerTests(TestCase):
         self.assertEqual(body["consolidated"]["totals"]["marketValue"], 600)
         self.assertEqual(body["portfolios"][0]["id"], "p")
 
+    def test_twenty_full_portfolios_fit_in_one_request(self):
+        symbols = [f"S{index:03d}" for index in range(800)]
+        full = [
+            portfolio(
+                f"p{number}",
+                f"P{number}",
+                *((s, 1.5, 12.3456) for s in symbols[number * 40 : number * 40 + 40]),
+            )
+            for number in range(20)
+        ]
+        body = {"portfolios": full, "sectors": {s: "Technology" for s in symbols}}
+        self.assertGreater(len(json.dumps(body)), 64 * 1024)
+
+        status, result = self.post(body)
+
+        self.assertEqual(status, 200)
+        self.assertEqual(len(result["portfolios"]), 20)
+        self.assertEqual(len(result["consolidated"]["holdings"]), 800)
+
+    def test_large_amounts_keep_their_cents_on_the_wire(self):
+        raw = Request(
+            self.url + "/holdings-valuation",
+            data=json.dumps(
+                {
+                    "portfolios": [
+                        portfolio("p", "A", ("AAA", 1000000000000, 1000000000))
+                    ]
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urlopen(raw, timeout=5) as response:
+            text = response.read().decode("utf-8")
+
+        self.assertIn('"cost": 1000000000000000000000.00', text)
+        self.assertIn('"marketValue": 60000000000000.00', text)
+
     def test_invalid_holdings_are_unprocessable(self):
         status, body = self.post({"portfolios": [portfolio("p", "A", ("AAA", -1, 50))]})
 
-        self.assertEqual((status, body["errors"][0]["field"]), (422, "portfolios[0].holdings[0].quantity"))
+        self.assertEqual(
+            (status, body["errors"][0]["field"]),
+            (422, "portfolios[0].holdings[0].quantity"),
+        )
 
     def test_provider_outage_is_service_unavailable(self):
         def failing(url, params):
             raise DataError("Alpaca HTTP 503")
 
         self.handler.provider = staticmethod(failing)
-        self.addCleanup(setattr, self.handler, "provider", FakeAlpaca(priced({"AAA": 60})))
+        self.addCleanup(
+            setattr, self.handler, "provider", FakeAlpaca(priced({"AAA": 60}))
+        )
 
         status, body = self.post({"portfolios": [portfolio("p", "A", ("AAA", 10, 50))]})
 

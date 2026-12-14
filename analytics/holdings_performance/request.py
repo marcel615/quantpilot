@@ -9,7 +9,8 @@ from conditions.portfolio import ConditionError, InvalidConditions, is_symbol
 
 MAX_PORTFOLIOS = 20
 MAX_HOLDINGS = 40
-MAX_SYMBOLS = 200
+# Every portfolio may hold its own 40 symbols, so the limit is what the saved portfolios can add up to.
+MAX_SYMBOLS = MAX_PORTFOLIOS * MAX_HOLDINGS
 MAX_NAME_LENGTH = 40
 MAX_QUANTITY = Decimal("1000000000000")
 MAX_PRICE = Decimal("1000000000")

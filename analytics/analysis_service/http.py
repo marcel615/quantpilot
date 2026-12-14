@@ -6,6 +6,8 @@ from decimal import Decimal
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 import json
+import re
+import secrets
 from typing import Any, Callable
 
 from conditions.portfolio import ConditionError, InvalidConditions, resolve_conditions
@@ -24,6 +26,8 @@ from portfolio_risk.service import (
 from .demo import synthetic_price_metrics
 
 MAX_BODY_BYTES = 64 * 1024
+# 20 portfolios of 40 holdings each, with their sectors, are a larger body than any other request.
+MAX_HOLDINGS_BODY_BYTES = 1024 * 1024
 POST_PATHS = (
     "/portfolio-conditions",
     "/portfolio-risk",
@@ -66,7 +70,8 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                 self.send_priced(
                     lambda: value_holdings(
                         request, self.price_reader(), new_york_today()
-                    )
+                    ),
+                    exact=True,
                 )
             elif self.path == "/portfolio-recommendations":
                 conditions = resolve_conditions(payload, today)
@@ -109,7 +114,9 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
             )
         )
 
-    def send_priced(self, compute: Callable[[], dict[str, Any]]) -> None:
+    def send_priced(
+        self, compute: Callable[[], dict[str, Any]], exact: bool = False
+    ) -> None:
         """Answer with a calculation that reads prices: 409 for missing prices, 503 without the provider."""
         try:
             result = compute()
@@ -121,15 +128,20 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                 [ConditionError("body", "시세 공급원을 사용할 수 없습니다.")],
             )
         else:
-            self.send_json(HTTPStatus.OK, result)
+            self.send_json(HTTPStatus.OK, result, exact)
 
     def read_json_body(self) -> object | None:
         """The parsed body, or None after answering a malformed one with HTTP 400."""
+        limit = (
+            MAX_HOLDINGS_BODY_BYTES
+            if self.path == "/holdings-valuation"
+            else MAX_BODY_BYTES
+        )
         try:
             length = int(self.headers.get("Content-Length", ""))
         except ValueError:
             length = -1
-        if not 0 < length <= MAX_BODY_BYTES:
+        if not 0 < length <= limit:
             self.send_json(
                 HTTPStatus.BAD_REQUEST,
                 request_error("요청 본문의 크기가 올바르지 않습니다."),
@@ -155,8 +167,14 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
             },
         )
 
-    def send_json(self, status: HTTPStatus, payload: object) -> None:
-        body = json.dumps(payload, default=_decimal_number).encode("utf-8")
+    def send_json(
+        self, status: HTTPStatus, payload: object, exact: bool = False
+    ) -> None:
+        """`exact` writes every Decimal digit for digit, so amounts of any size keep their cents."""
+        if exact:
+            body = _exact_json(payload).encode("utf-8")
+        else:
+            body = json.dumps(payload, default=_decimal_number).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -172,3 +190,17 @@ def _decimal_number(value: object) -> float:
     if isinstance(value, Decimal):
         return float(value)
     raise TypeError(f"Unsupported JSON value: {type(value).__name__}")
+
+
+def _exact_json(payload: object) -> str:
+    """JSON whose Decimal values are written as plain numbers instead of going through a float."""
+    marker = secrets.token_hex(8)
+    text = json.dumps(
+        payload,
+        default=lambda value: (
+            f"{marker}:{value:f}"
+            if isinstance(value, Decimal)
+            else _decimal_number(value)
+        ),
+    )
+    return re.sub(rf'"{marker}:(-?[0-9.]+)"', r"\1", text)

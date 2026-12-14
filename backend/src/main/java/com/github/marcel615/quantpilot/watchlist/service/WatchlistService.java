@@ -43,6 +43,8 @@ public class WatchlistService {
 
     @Transactional
     public WatchlistItemResponse add(AuthenticatedUser principal, String symbol) {
+        // A session whose account is gone is answered first, before anything else about the request is judged.
+        accounts.require(principal);
         Instrument instrument = catalog.instruments().get(symbol);
         if (instrument == null) {
             throw new BusinessException(ErrorCode.INSTRUMENT_NOT_FOUND);

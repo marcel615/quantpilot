@@ -9,6 +9,7 @@ import {
   hasErrors,
   noErrors,
   placeServerErrors,
+  plain,
   type FormErrors,
   type Line,
 } from './portfolioModel';
@@ -46,8 +47,9 @@ function linesOf(portfolio: Portfolio, kind: PortfolioKind): Line[] {
     ...emptyLine(index),
     symbol: item.symbol,
     weight: kind === 'PLAN' ? String(item.targetWeightPercent ?? '') : '',
-    quantity: kind === 'ACTUAL' ? String(item.quantity ?? '') : '',
-    price: kind === 'ACTUAL' ? String(item.averagePrice ?? '') : '',
+    quantity: kind === 'ACTUAL' ? (item.quantity === undefined ? '' : plain(item.quantity)) : '',
+    price:
+      kind === 'ACTUAL' ? (item.averagePrice === undefined ? '' : plain(item.averagePrice)) : '',
   }));
 }
 

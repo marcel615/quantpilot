@@ -24,18 +24,29 @@ export function normalizeSymbol(value: string) {
   return value.trim().toUpperCase();
 }
 
+const SIGNIFICANT_DIGITS = 15;
+
 // A decimal typed with a point, at most `places` places and within (0, max]; the number or the message shown under
 // the input (which its label already names).
 function decimal(text: string, places: number, max: number): number | string {
   const value = text.trim();
   if (value === '') return '값을 입력해 주세요.';
   if (!/^\d+(\.\d+)?$/.test(value)) return '숫자로 입력해 주세요.';
-  const fraction = value.split('.')[1] ?? '';
+  const [integer, fraction = ''] = value.split('.');
   if (fraction.length > places) return `소수점 ${places}자리까지 입력할 수 있습니다.`;
+  // A number keeps about fifteen significant digits exactly; more would be saved as something else than typed.
+  if ((integer + fraction).replace(/^0+/, '').replace(/0+$/, '').length > SIGNIFICANT_DIGITS) {
+    return `유효숫자는 ${SIGNIFICANT_DIGITS}자리까지 입력할 수 있습니다.`;
+  }
   const number = Number(value);
   if (number <= 0) return '0보다 커야 합니다.';
   if (number > max) return '값이 너무 큽니다.';
   return number;
+}
+
+// The number as a plain decimal (JavaScript writes 1e-8 for 0.00000001), without trailing zeros.
+export function plain(value: number): string {
+  return value.toFixed(8).replace(/\.?0+$/, '');
 }
 
 export const parseWeight = (text: string) => decimal(text, 2, 100);
@@ -168,12 +179,38 @@ export function planPrefill(query: string): { name: string; lines: Line[] } | nu
     : { name: (params.get('name') ?? '').slice(0, MAX_NAME_LENGTH), lines };
 }
 
+// Weights in hundredths of a percent that add up to exactly 100% in proportion to `weights` (each at least 0.01%), so a
+// recommended composition, whose rounded shares may total 100.01% or leave out a cash share, can be saved as a plan.
+export function planWeights(weights: readonly number[]): string[] {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const exact = weights.map((weight) => (weight / total) * 10000);
+  const units = exact.map((share) => Math.max(1, Math.floor(share)));
+  let surplus = 10000 - units.reduce((sum, unit) => sum + unit, 0);
+  const byRemainder = exact
+    .map((share, index) => ({ index, rest: share - Math.floor(share) }))
+    .sort((a, b) => b.rest - a.rest || a.index - b.index);
+  for (let step = 0; surplus > 0; step++, surplus--)
+    units[byRemainder[step % units.length].index]++;
+  while (surplus < 0) {
+    let largest = 0;
+    units.forEach((unit, index) => {
+      if (unit > units[largest]) largest = index;
+    });
+    units[largest]--;
+    surplus++;
+  }
+  return units.map((unit) => plain(unit / 100));
+}
+
+// The address of the plan screen prefilled with a composition, or null when it has more assets than a plan can hold.
 export function planPath(
   name: string,
   positions: readonly { symbol: string; weightPercent: number }[],
 ) {
+  if (positions.length === 0 || positions.length > MAX_ITEMS) return null;
+  const weights = planWeights(positions.map((position) => position.weightPercent));
   const items = positions
-    .map((position) => `item=${position.symbol}:${Math.round(position.weightPercent * 100) / 100}`)
+    .map((position, index) => `item=${position.symbol}:${weights[index]}`)
     .join('&');
   return `/portfolios/plan?name=${encodeURIComponent(name)}&${items}` as const;
 }

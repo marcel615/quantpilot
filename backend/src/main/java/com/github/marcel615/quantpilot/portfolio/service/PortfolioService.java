@@ -59,6 +59,7 @@ public class PortfolioService {
 
     @Transactional
     public PortfolioResponse create(AuthenticatedUser principal, PortfolioRequest request) {
+        accounts.require(principal);
         List<FieldError> errors = new ArrayList<>();
         PortfolioKind kind = kind(request.kind(), errors);
         String name = validator.name(request.name(), errors);

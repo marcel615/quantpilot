@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Action, Card } from '../../shared/Panel';
 import { useAuth } from '../auth/index';
 
 // Personal data belongs to an account, so its screens open only for a signed-in user and say so otherwise.
 export function RequireLogin({ title, children }: { title: string; children: ReactNode }) {
   const { auth, refresh } = useAuth();
-  if (auth.status === 'signedIn') return children;
+  // Keyed by the account: when another tab signs in as someone else, nothing of the previous account's screen
+  // (its lists, its half-filled forms, its requests on the way) carries over to the new one.
+  if (auth.status === 'signedIn') return <Fragment key={auth.user.id}>{children}</Fragment>;
   if (auth.status === 'checking') {
     return (
       <Card title={title}>

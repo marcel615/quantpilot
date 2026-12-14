@@ -372,6 +372,42 @@ class PersonalPortfolioTest {
         assertThat(jdbc.queryForObject("select count(*) from quantpilot.watchlist_items", Integer.class)).isZero();
     }
 
+    @Test
+    @DisplayName("계정이 사라진 세션의 관심 종목 등록은 미지원 티커여도 먼저 401이다")
+    void deletedAccountIsAnsweredFirstOnWatchlistAdd() throws Exception {
+        TestDevice alice = signedIn("alice@example.com");
+        jdbc.update("delete from quantpilot.users where id = ?", aliceId);
+
+        addToWatchlist(alice, "ZZZZ").andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
+
+        alice.me().andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("계정이 사라진 세션의 포트폴리오 생성은 입력이 잘못되어도 먼저 401이다")
+    void deletedAccountIsAnsweredFirstOnPortfolioCreate() throws Exception {
+        TestDevice alice = signedIn("alice@example.com");
+        jdbc.update("delete from quantpilot.users where id = ?", aliceId);
+
+        createPlan(alice, " ", plan("ZZZZ", "10")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
+
+        alice.me().andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("계정이 사라진 세션의 편입 비교는 입력이 잘못되어도 먼저 401이다")
+    void deletedAccountIsAnsweredFirstOnInclusionComparison() throws Exception {
+        TestDevice alice = signedIn("alice@example.com");
+        jdbc.update("delete from quantpilot.users where id = ?", aliceId);
+
+        postComparison(alice, comparisonBody("[]")).andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
+
+        alice.me().andExpect(status().isUnauthorized());
+    }
+
     // ----- portfolios -----
 
     @Test
@@ -432,6 +468,8 @@ class PersonalPortfolioTest {
         createActual(alice, "수량 없음", Map.of("symbol", "NVDA", "averagePrice", 10)).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("items[0].quantity"));
         createActual(alice, "음수", held("NVDA", "-1", "10")).andExpect(status().isBadRequest());
+        createActual(alice, "자릿수", held("NVDA", "1000000000.00000001", "10")).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("items[0].quantity"));
         createActual(alice, "비중 섞임", Map.of("symbol", "NVDA", "quantity", 1, "averagePrice", 1,
             "targetWeightPercent", 100)).andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("items[0].targetWeightPercent"));
@@ -442,6 +480,11 @@ class PersonalPortfolioTest {
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("REQUEST_BODY_UNREADABLE"));
 
         assertThat(jdbc.queryForObject("select count(*) from quantpilot.portfolios", Integer.class)).isZero();
+
+        // Fifteen significant digits are kept exactly, so the smallest quantity and a large one are both saved as typed.
+        createActual(alice, "열다섯 자리", held("NVDA", "1000000.12345678", "10")).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.items[0].quantity").value(1000000.12345678));
+        createActual(alice, "아주 작은 수량", held("SPY", "0.00000001", "100")).andExpect(status().isCreated());
     }
 
     @Test
