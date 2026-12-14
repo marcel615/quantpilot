@@ -45,6 +45,8 @@ public enum ErrorCode {
     VERIFICATION_REQUIRED(HttpStatus.BAD_REQUEST, "AUTH_VERIFICATION_REQUIRED",
         "이메일 인증이 필요하거나 인증이 만료되었습니다. 인증번호를 다시 확인해 주세요."),
     AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "로그인이 필요합니다. 다시 로그인해 주세요."),
+    ACCOUNT_CHANGED(HttpStatus.CONFLICT, "AUTH_ACCOUNT_CHANGED",
+        "이 화면을 연 뒤 다른 탭에서 계정이 바뀌었습니다. 현재 계정으로 화면을 다시 불러옵니다."),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "AUTH_FORBIDDEN", "이 요청을 수행할 권한이 없습니다."),
     CSRF_TOKEN_INVALID(HttpStatus.FORBIDDEN, "AUTH_CSRF_INVALID",
         "보안 확인이 만료되었습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요."),

@@ -44,9 +44,11 @@ function decimal(text: string, places: number, max: number): number | string {
   return number;
 }
 
-// The number as a plain decimal (JavaScript writes 1e-8 for 0.00000001), without trailing zeros.
+// The number as a plain decimal: the shortest text that reads back as the same number, which is what was typed
+// (JavaScript writes 1e-8 for 0.00000001, so only such values are spelled out).
 export function plain(value: number): string {
-  return value.toFixed(8).replace(/\.?0+$/, '');
+  const text = String(value);
+  return /e/i.test(text) ? value.toFixed(8).replace(/\.?0+$/, '') : text;
 }
 
 export const parseWeight = (text: string) => decimal(text, 2, 100);

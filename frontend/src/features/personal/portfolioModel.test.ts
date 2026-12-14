@@ -164,4 +164,9 @@ it('keeps only the digits a number holds exactly and writes small values plainly
   expect(plain(0.00000001)).toBe('0.00000001');
   expect(plain(2.5)).toBe('2.5');
   expect(plain(100)).toBe('100');
+  // What was saved comes back as typed, so editing only the name sends the same quantity and price again.
+  for (const typed of ['999999999998.123', '999999999.1234', '0.00000015', '1000000.12345678']) {
+    expect(plain(Number(typed))).toBe(typed);
+    expect(typeof parseQuantity(plain(Number(typed)))).toBe('number');
+  }
 });

@@ -408,6 +408,36 @@ class PersonalPortfolioTest {
         alice.me().andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @DisplayName("화면이 보여 주는 계정과 세션의 계정이 다르면 아무것도 읽거나 쓰지 않고 409다")
+    void aRequestForAnotherAccountThanTheSessionsIsRefused() throws Exception {
+        TestDevice alice = signedIn("alice@example.com");
+        String other = UUID.randomUUID().toString();
+
+        alice.sendWithToken(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"symbol\":\"NVDA\"}").header("X-QuantPilot-Account", other))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_CHANGED"));
+        alice.send(get("/api/portfolios").header("X-QuantPilot-Account", other))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("AUTH_ACCOUNT_CHANGED"));
+        createPlanAs(alice, other).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from quantpilot.watchlist_items", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from quantpilot.portfolios", Integer.class)).isZero();
+
+        // The same account named, or none named, is answered as usual.
+        alice.sendWithToken(post("/api/watchlist").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"symbol\":\"NVDA\"}").header("X-QuantPilot-Account", aliceId.toString()))
+            .andExpect(status().isCreated());
+        alice.send(get("/api/portfolios").header("X-QuantPilot-Account", aliceId.toString().toUpperCase()))
+            .andExpect(status().isOk());
+        alice.send(get("/api/portfolios")).andExpect(status().isOk());
+    }
+
+    private ResultActions createPlanAs(TestDevice device, String account) throws Exception {
+        return device.sendWithToken(post("/api/portfolios").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"kind\":\"PLAN\",\"name\":\"x\",\"items\":[{\"symbol\":\"NVDA\",\"targetWeightPercent\":100}]}")
+            .header("X-QuantPilot-Account", account));
+    }
+
     // ----- portfolios -----
 
     @Test

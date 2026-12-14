@@ -7,6 +7,8 @@ info:
     Spring MVC가 처리하는 모든 오류 응답은 `application/json`의 `ErrorResponse`(`code`, `message`, `errors`) 하나로 통일한다. HTTP 상태는 응답 상태로만 제공한다.
 
     **인증(QP-33):** 로그인은 `SESSION` 쿠키의 서버 세션이다. 공개 API(시장 조회, 분석, 예제, 회원가입, 비밀번호 재설정, 로그인·로그아웃, CSRF 토큰)를 뺀 모든 `/api/**` 요청은 로그인이 필요하며, 비로그인 요청은 경로의 존재와 관계없이 401 `AUTH_REQUIRED`다.
+    **계정 확인 헤더(QP-28):** `/api/watchlist/**`와 `/api/portfolios/**` 요청이 선택적 헤더 `X-QuantPilot-Account`(화면이 보여 주는 계정의 ID)를 보내고 세션의 계정과 다르면, 브라우저의 한 탭에서 다른 탭이 다른 계정으로 로그인했다는 뜻이므로 아무것도 읽거나 쓰지 않고 409 `AUTH_ACCOUNT_CHANGED`로 응답한다. 헤더가 없으면 세션이 계정을 정한다.
+
     세션을 쓰는 상태 변경 요청(로그인, 로그아웃, 닉네임·비밀번호 변경, 회원 탈퇴, 그 밖의 비공개 POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보내야 하며, 없거나 다르면 403 `AUTH_CSRF_INVALID`다.
     세션을 쓰지 않는 공개 POST(`/api/auth/signup/**`, `/api/auth/password-reset/**`, `/api/analysis/conditions`, `/api/analysis/risk`, `/api/analysis/comparison`, `/api/analysis/recommendations`)는 CSRF 토큰 없이 호출한다. 규칙은 [인증 정책](auth-policy.md)을 따른다.
 paths:
@@ -786,7 +788,7 @@ paths:
       description: |
         모든 실제 투자를 종목별로 합친 현재 평가 비중(가격이 모두 있을 때)을 기존 조합으로 삼고, 후보 종목 1~5개를 비중과 함께 더했을 때의 성과를
         `/api/analysis/comparison`과 같은 계산으로 비교한다. 후보 비중의 합계는 100% 미만이며 기존 종목은 비례해서 줄어든다. 투자 계획은 포함하지 않는다.
-        실제 투자가 없으면 409 `PORTFOLIO_NO_HOLDINGS`, 가격이 없는 종목이 있으면 현재 비중을 정할 수 없어 422 `ANALYSIS_INSUFFICIENT_DATA`(`holdings`), 보유 종목이 40개를 넘으면 400 `ANALYSIS_INVALID_CONDITIONS`(`holdings`)다.
+        실제 투자가 없으면 409 `PORTFOLIO_NO_HOLDINGS`, 가격이 없는 종목이 있거나 평가금액 합계가 0이면(아주 작은 수량) 현재 비중을 정할 수 없어 422 `ANALYSIS_INSUFFICIENT_DATA`(`holdings`), 보유 종목이 40개를 넘으면 400 `ANALYSIS_INVALID_CONDITIONS`(`holdings`)다.
         후보 오류는 `candidates`, `candidates[i].symbol`, `candidates[i].weightPercent`를 가리킨다. 과거 데이터로 계산하며 현재 비중을 기간 내내 일별로 유지한다고 가정한다.
       security:
         - session: []
@@ -1578,6 +1580,7 @@ components:
             - AUTH_VERIFICATION_REQUIRED
             - AUTH_EMAIL_DELIVERY_FAILED
             - AUTH_REQUIRED
+            - AUTH_ACCOUNT_CHANGED
             - AUTH_FORBIDDEN
             - AUTH_CSRF_INVALID
             - AUTH_LOGIN_FAILED
