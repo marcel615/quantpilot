@@ -1109,7 +1109,7 @@ components:
       required: [asOf, currency, staleSymbols, scenarios]
       properties:
         asOf: {type: string, format: date}
-        currency: {const: USD}
+        currency: {type: string, enum: [USD]}
         staleSymbols: {type: array, items: {type: string}}
         scenarios:
           type: array
@@ -1119,9 +1119,9 @@ components:
             type: object
             required: [mode, targetReached, additionalContribution, cashRaised, cashShortfall, rows]
             properties:
-              mode: {enum: [TRADE, BUY_ONLY, MIXED, WITHDRAW]}
+              mode: {type: string, enum: [TRADE, BUY_ONLY, MIXED, WITHDRAW]}
               targetReached: {type: boolean}
-              additionalContribution: {type: [number, 'null'], description: BUY_ONLY 조정에 필요한 추가 투자금. 목표에 없는 보유 자산이 있거나 BUY_ONLY가 아니면 null.}
+              additionalContribution: {type: number, nullable: true, description: BUY_ONLY 조정에 필요한 추가 투자금. 목표에 없는 보유 자산이 있거나 BUY_ONLY가 아니면 null.}
               cashRaised: {type: number}
               cashShortfall: {type: number}
               rows:
@@ -1131,9 +1131,9 @@ components:
                   required: [symbol, currentWeightPercent, targetWeightPercent, afterWeightPercent, buyAmount, sellAmount, realizedPnl]
                   properties:
                     symbol: {type: string}
-                    currentWeightPercent: {type: [number, 'null']}
+                    currentWeightPercent: {type: number, nullable: true}
                     targetWeightPercent: {type: number}
-                    afterWeightPercent: {type: [number, 'null']}
+                    afterWeightPercent: {type: number, nullable: true}
                     buyAmount: {type: number}
                     sellAmount: {type: number}
                     realizedPnl: {type: number}
@@ -1149,7 +1149,7 @@ components:
       type: object
       required: [asOf, unavailablePortfolios, notices]
       properties:
-        asOf: {type: [string, 'null'], format: date, description: 확인할 설정이 없으면 null.}
+        asOf: {type: string, nullable: true, format: date, description: 확인할 설정이 없으면 null.}
         unavailablePortfolios: {type: array, items: {type: string}}
         notices:
           type: array
