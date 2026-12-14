@@ -87,3 +87,42 @@ class RebalancingTests(TestCase):
     def test_invalid_decimal_amount_or_target_is_rejected(self):
         with self.assertRaises(InvalidConditions):
             compare({"AAA": 50, "BBB": 49}, contribution=Decimal("1.001"))
+
+    def test_fractional_liquidation_never_sells_more_than_the_position(self):
+        for quantity, expected_loss in [
+            (Decimal("0.000051"), Decimal("-509.99")),
+            (Decimal("0.000049"), Decimal("-490.00")),
+        ]:
+            with self.subTest(quantity=quantity):
+                result = rebalance(
+                    {
+                        "portfolio": portfolio(
+                            "p1", "actual", ("AAA", quantity, 10_000_000)
+                        ),
+                        "targets": {"BBB": 100},
+                        "contribution": 10,
+                        "withdrawal": 1,
+                    },
+                    FakeAlpaca(priced({"AAA": 100, "BBB": 10})),
+                    TODAY,
+                )
+                trade, buy, _, withdraw = result["scenarios"]
+                self.assertEqual(trade["rows"][0]["realizedPnl"], expected_loss)
+                self.assertEqual(withdraw["rows"][0]["realizedPnl"], expected_loss)
+                self.assertFalse(buy["targetReached"])
+                self.assertIsNone(buy["additionalContribution"])
+
+    def test_additional_contribution_rounds_up_the_net_cash_shortage(self):
+        result = rebalance(
+            {
+                "portfolio": portfolio("p1", "actual", ("AAA", Decimal("0.000051"), 1)),
+                "targets": {"AAA": 50, "BBB": 50},
+                "contribution": 0,
+                "withdrawal": 0,
+            },
+            FakeAlpaca(priced({"AAA": 100, "BBB": 10})),
+            TODAY,
+        )
+        self.assertEqual(
+            result["scenarios"][1]["additionalContribution"], Decimal("0.01")
+        )

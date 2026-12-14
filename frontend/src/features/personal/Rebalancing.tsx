@@ -332,6 +332,7 @@ function RangeForm({
             min={0}
             max={100}
             step="0.01"
+            disabled={loading}
             value={inputs[symbol]}
             onChange={(event) => {
               setNotice('');

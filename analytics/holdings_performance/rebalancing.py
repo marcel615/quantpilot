@@ -1,6 +1,7 @@
 """Compare dollar-based reallocations of actual holdings at the latest completed closes."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_CEILING, Decimal, localcontext
 from typing import Any, TypeGuard
@@ -8,12 +9,20 @@ from typing import Any, TypeGuard
 from conditions.portfolio import ConditionError, InvalidConditions, is_symbol
 from portfolio_risk.service import InsufficientData
 
-from .request import MAX_HOLDINGS, PortfolioInput, _portfolio
+from .request import MAX_HOLDINGS, _portfolio
 from .service import latest_closes
-from .valuation import CENT, HUNDRED, money, value_portfolios
+from .valuation import CENT, HUNDRED, money, percent
 
 ZERO = Decimal(0)
 MAX_AMOUNT = Decimal("1000000000000")
+
+
+@dataclass(frozen=True)
+class _Position:
+    value: Decimal
+    close: Decimal
+    average_price: Decimal
+    target: Decimal
 
 
 def rebalance(
@@ -46,14 +55,22 @@ def rebalance(
     stale = [symbol for symbol in symbols if quotes[symbol].day < as_of]
     with localcontext() as context:
         context.prec = 60
-        valuation = value_portfolios([portfolio], {}, quotes, as_of)["portfolios"][0]
+        holdings = {holding.symbol: holding for holding in portfolio.holdings}
+        positions = {}
+        for symbol in symbols:
+            holding = holdings.get(symbol)
+            close = quotes[symbol].close
+            positions[symbol] = _Position(
+                holding.quantity * close if holding else ZERO,
+                close,
+                holding.average_price if holding else ZERO,
+                target.get(symbol, ZERO),
+            )
         return {
             "asOf": as_of.isoformat(),
             "currency": "USD",
             "staleSymbols": stale,
-            "scenarios": _scenarios(
-                portfolio, valuation, target, symbols, contribution, withdrawal
-            ),
+            "scenarios": _scenarios(positions, contribution, withdrawal),
         }
 
 
@@ -90,27 +107,21 @@ def _amount(request: dict[str, Any], key: str, errors: list[ConditionError]) -> 
 
 
 def _scenarios(
-    portfolio: PortfolioInput,
-    valuation: dict[str, Any],
-    target: dict[str, Decimal],
-    symbols: list[str],
+    positions: dict[str, _Position],
     contribution: Decimal,
     withdrawal: Decimal,
 ) -> list[dict[str, Any]]:
-    valued = {row["symbol"]: row for row in valuation["holdings"]}
-    prices = {symbol: row["price"] for symbol, row in valued.items()}
-    basis = {holding.symbol: holding.average_price for holding in portfolio.holdings}
-    current = {
-        symbol: valued.get(symbol, {}).get("marketValue", ZERO) for symbol in symbols
-    }
-    total = valuation["totals"]["marketValue"]
+    total = sum((position.value for position in positions.values()), ZERO)
 
     def target_at(value: Decimal) -> dict[str, Decimal]:
-        return {symbol: target.get(symbol, ZERO) * value for symbol in symbols}
+        return {
+            symbol: position.target * value for symbol, position in positions.items()
+        }
 
     mixed = target_at(total + contribution)
     deficits = {
-        symbol: max(ZERO, mixed[symbol] - current[symbol]) for symbol in symbols
+        symbol: max(ZERO, mixed[symbol] - position.value)
+        for symbol, position in positions.items()
     }
     total_deficits = sum(deficits.values(), ZERO)
     # Allocate only among deficits. With insufficient funds this minimizes the remaining absolute
@@ -119,65 +130,54 @@ def _scenarios(
         mixed
         if total_deficits == contribution
         else {
-            symbol: current[symbol] + contribution * deficits[symbol] / total_deficits
-            for symbol in symbols
+            symbol: position.value + contribution * deficits[symbol] / total_deficits
+            for symbol, position in positions.items()
         }
     )
     excluded_holding = any(
-        current[symbol] > 0 for symbol in symbols if symbol not in target
+        position.value > 0 and position.target == 0 for position in positions.values()
     )
-    # Round the required total upwards, then subtract cash already included in this scenario.
     needed = max(
-        (current[symbol] / fraction for symbol, fraction in target.items()),
+        position.value / position.target
+        for position in positions.values()
+        if position.target > 0
     )
     additional = max(
         ZERO,
-        max(CENT, needed.quantize(CENT, rounding=ROUND_CEILING)) - total - contribution,
+        (needed - total - contribution).quantize(CENT, rounding=ROUND_CEILING),
     )
     cash_raised = min(withdrawal, total)
     return [
         _report(
             "TRADE",
             target_at(total),
-            current,
-            valued,
-            target,
-            prices,
-            basis,
+            positions,
             total,
-            total > 0,
+            total,
+            True,
         ),
         _report(
             "BUY_ONLY",
             buy_only,
-            current,
-            valued,
-            target,
-            prices,
-            basis,
+            positions,
+            total,
             total + contribution,
-            not excluded_holding and additional == 0 and total + contribution > 0,
+            not excluded_holding and additional == 0,
             additional=None if excluded_holding else additional,
         ),
         _report(
             "MIXED",
             mixed,
-            current,
-            valued,
-            target,
-            prices,
-            basis,
+            positions,
+            total,
             total + contribution,
-            total + contribution > 0,
+            True,
         ),
         _report(
             "WITHDRAW",
             target_at(total - cash_raised),
-            current,
-            valued,
-            target,
-            prices,
-            basis,
+            positions,
+            total,
             total - cash_raised,
             total > withdrawal,
             cash_raised=cash_raised,
@@ -189,11 +189,8 @@ def _scenarios(
 def _report(
     mode: str,
     end: dict[str, Decimal],
-    current: dict[str, Decimal],
-    valued: dict[str, dict[str, Any]],
-    target: dict[str, Decimal],
-    prices: dict[str, Decimal],
-    basis: dict[str, Decimal],
+    positions: dict[str, _Position],
+    total: Decimal,
     ending_total: Decimal,
     target_reached: bool,
     *,
@@ -203,20 +200,17 @@ def _report(
 ) -> dict[str, Any]:
     rows = []
     for symbol, value in end.items():
-        trade = value - current[symbol]
+        position = positions[symbol]
+        trade = value - position.value
         pnl = ZERO
         if trade < 0:
-            pnl = (-trade / prices[symbol]) * (prices[symbol] - basis[symbol])
+            pnl = (-trade / position.close) * (position.close - position.average_price)
         rows.append(
             {
                 "symbol": symbol,
-                "targetWeightPercent": HUNDRED * target.get(symbol, ZERO),
-                "currentWeightPercent": valued.get(symbol, {}).get(
-                    "weightPercent", ZERO
-                ),
-                "afterWeightPercent": money(value * HUNDRED / ending_total)
-                if ending_total
-                else None,
+                "targetWeightPercent": HUNDRED * position.target,
+                "currentWeightPercent": percent(position.value, total),
+                "afterWeightPercent": percent(value, ending_total),
                 "buyAmount": money(max(ZERO, trade)),
                 "sellAmount": money(max(ZERO, -trade)),
                 "realizedPnl": money(pnl),
@@ -226,7 +220,7 @@ def _report(
         "mode": mode,
         "targetReached": target_reached,
         "additionalContribution": additional,
-        "cashRaised": cash_raised,
-        "cashShortfall": cash_shortfall,
+        "cashRaised": money(cash_raised),
+        "cashShortfall": money(cash_shortfall),
         "rows": rows,
     }

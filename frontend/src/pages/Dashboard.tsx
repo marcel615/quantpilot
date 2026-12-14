@@ -21,8 +21,7 @@ export function Dashboard() {
           <a href="#/portfolios">내 포트폴리오 보기</a>
         </Card>
         <Card title="알림">
-          <p>표시할 알림이 없습니다.</p>
-          <a href="#/alerts">알림 보기</a>
+          <Action to="/alerts">목표 비중 이탈 알림 보기</Action>
         </Card>
       </div>
     </>
