@@ -60,6 +60,29 @@ python -m portfolio_comparison --request 요청.json
 
 조건 위반은 종료 코드 2, 가격 부족과 공급원 오류는 종료 코드 1이며 JSON 결과 또는 오류 내용을 출력한다. 모든 조합이 같은 거래일을 쓰고, 일별로 목표 비중을 유지하며 현금 수익률은 0이다. 계산 규칙은 [분석 명세](../specs/analytics-spec.md#포트폴리오-편입-성과-비교)를 따른다.
 
+## 보유 자산 평가
+
+React의 **성과·비중 관리** 화면과 같은 계산을 터미널에서 확인한다. 실제 투자의 수량·평균 매입가와 종목별 업종을 담은 JSON 파일이 필요하며 Alpaca 자격 증명은 위 수집 절차와 같다.
+
+```text
+python -m holdings_performance --request 요청.json
+```
+
+`요청.json`은 `POST /holdings-valuation`의 본문과 같다.
+
+```json
+{
+  "portfolios": [
+    {"id": "a", "name": "연금 계좌", "holdings": [
+      {"symbol": "NVDA", "quantity": 3, "averagePrice": 100},
+      {"symbol": "SPY", "quantity": 1.5, "averagePrice": 400.5}]}
+  ],
+  "sectors": {"NVDA": "Technology"}
+}
+```
+
+최근 완료 거래일(14일 안의 종목별 마지막 종가)로 평가해 포트폴리오별·통합 평가금액, 미실현 손익, 수익률, 종목·업종 비중과 집중도를 JSON으로 출력한다. 가격이 없는 종목은 `unpriced`에 나열하고 합계에서 제외한다. 입력 위반은 종료 코드 2, 가격 조회 실패는 종료 코드 1이다. 계산 규칙은 [분석 명세](../specs/analytics-spec.md#보유-자산-평가)를 따르며 외부 연결 없이는 `python -m unittest discover -s tests -p test_holdings_performance.py`로 합성 가격 계산을 확인한다.
+
 ## 로컬 품질 검사
 
 Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데이터가 없으면 위의 `tzdata` 안내를 따른다.
@@ -67,7 +90,7 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 ```text
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison portfolio_recommendations
+python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison portfolio_recommendations holdings_performance
 python -m mypy
 python -m unittest discover -s tests -v
 python -m unittest discover -s verification -v

@@ -9,6 +9,8 @@ import json
 from typing import Any, Callable
 
 from conditions.portfolio import ConditionError, InvalidConditions, resolve_conditions
+from holdings_performance.request import parse_request
+from holdings_performance.service import value_holdings
 from portfolio_comparison.scenarios import parse_scenarios
 from portfolio_comparison.service import compare_portfolios
 from portfolio_recommendations.service import recommend
@@ -27,6 +29,7 @@ POST_PATHS = (
     "/portfolio-risk",
     "/portfolio-comparison",
     "/portfolio-recommendations",
+    "/holdings-valuation",
 )
 
 
@@ -58,6 +61,13 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.OK, resolve_conditions(payload, today))
             elif self.path == "/portfolio-risk":
                 self.analyze_risk(payload, today)
+            elif self.path == "/holdings-valuation":
+                request = parse_request(payload)
+                self.send_priced(
+                    lambda: value_holdings(
+                        request, self.price_reader(), new_york_today()
+                    )
+                )
             elif self.path == "/portfolio-recommendations":
                 conditions = resolve_conditions(payload, today)
                 self.send_priced(

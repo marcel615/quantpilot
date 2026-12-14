@@ -11,6 +11,7 @@ DEPENDENCIES = {
         "analysis_service",
         "conditions",
         "downside",
+        "holdings_performance",
         "portfolio_recommendations",
         "portfolio_comparison",
         "portfolio_risk",
@@ -22,6 +23,7 @@ DEPENDENCIES = {
     "market_data": {"market_data"},
     "forecast": {"forecast", "market_data"},
     "downside": {"downside", "market_data"},
+    "holdings_performance": {"holdings_performance", "market_data", "conditions", "portfolio_risk"},
     "portfolio_risk": {"portfolio_risk", "market_data", "conditions"},
     "portfolio_comparison": {
         "portfolio_comparison",

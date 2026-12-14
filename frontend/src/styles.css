@@ -536,3 +536,33 @@ button.danger-button:hover { background: #82211f; }
   color: var(--accent);
   border: 1px solid var(--accent);
 }
+
+.watchlist-item,
+.portfolio-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+}
+
+.portfolio-list {
+  display: grid;
+  gap: .75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.portfolio-entry {
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+}
+
+.portfolio-entry > .actions,
+.portfolio-entry > .conversion { flex-basis: 100%; }
+
+.conversion { padding-top: .5rem; border-top: 1px solid var(--border); }
+
+.scenario-row label,
+.line-field { display: grid; gap: .25rem; }

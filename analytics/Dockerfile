@@ -6,6 +6,7 @@ COPY analysis_demo.py ./
 COPY analysis_service/ analysis_service/
 COPY conditions/ conditions/
 COPY downside/ downside/
+COPY holdings_performance/ holdings_performance/
 COPY market_data/ market_data/
 COPY portfolio_comparison/ portfolio_comparison/
 COPY portfolio_recommendations/ portfolio_recommendations/

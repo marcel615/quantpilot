@@ -19,8 +19,12 @@ export type RoutePath =
   | '/login'
   | '/password-reset';
 type SelectionPath = '/market' | '/analysis' | '/analysis/compare';
+type EditablePath = '/portfolios/plan' | '/portfolios/holdings';
 export type RouteDestination =
-  RoutePath | `${SelectionPath}?${string}` | `/market/detail?symbol=${string}`;
+  | RoutePath
+  | `${SelectionPath}?${string}`
+  | `${EditablePath}?${string}`
+  | `/market/detail?symbol=${string}`;
 
 export function selectionPath(
   path: SelectionPath,

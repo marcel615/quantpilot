@@ -15,3 +15,5 @@
 !portfolio_recommendations/*.py
 !portfolio_risk/
 !portfolio_risk/*.py
+!holdings_performance/
+!holdings_performance/*.py

@@ -23,7 +23,7 @@ const screens = {
   '/portfolios': { title: '내 포트폴리오', Screen: Portfolios },
   '/portfolios/plan': { title: '투자 계획 저장', Screen: InvestmentPlan },
   '/portfolios/holdings': { title: '실제 보유 자산 등록', Screen: Holdings },
-  '/portfolios/management': { title: '성과·비중·리밸런싱', Screen: PortfolioManagement },
+  '/portfolios/management': { title: '성과·비중 관리', Screen: PortfolioManagement },
   '/alerts': { title: '알림', Screen: Alerts },
   '/settings': { title: '설정', Screen: Settings },
   '/settings/account': { title: '계정 관리', Screen: Account },

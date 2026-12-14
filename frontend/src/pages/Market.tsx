@@ -13,6 +13,9 @@ import {
   type SymbolProps,
 } from '../features/market/index';
 import { marketDetailPath, selectionPath } from '../shared/navigation';
+import { useWatchlist } from '../features/personal/useWatchlist';
+import { WatchlistButton } from '../features/personal/WatchlistButton';
+import WatchlistScreen from '../features/personal/Watchlist';
 
 export function Market({ selectedSymbols }: SymbolProps) {
   const [input, setInput] = useState('');
@@ -26,6 +29,7 @@ export function Market({ selectedSymbols }: SymbolProps) {
   );
   // Keep the filter options visible while a new page or query is loading.
   const options = useMarketLookup(marketSearchUrl('', type), isSearchResult);
+  const watchlist = useWatchlist();
 
   return (
     <>
@@ -115,6 +119,7 @@ export function Market({ selectedSymbols }: SymbolProps) {
                     <a href={'#' + marketDetailPath(instrument.symbol, selectedSymbols)}>
                       <InstrumentDescription instrument={instrument} />
                     </a>
+                    <WatchlistButton symbol={instrument.symbol} watchlist={watchlist} />
                   </li>
                 ))}
               </ul>
@@ -148,6 +153,7 @@ export function Market({ selectedSymbols }: SymbolProps) {
 export function MarketDetail({ symbol, selectedSymbols }: SymbolProps) {
   const marketPath = selectionPath('/market', selectedSymbols);
   const result = useMarketLookup(symbol ? instrumentUrl(symbol) : null, isInstrument);
+  const watchlist = useWatchlist();
   if (result.status === 'idle' || result.status === 'missing') {
     return (
       <Card title="종목 정보를 찾을 수 없습니다">
@@ -204,6 +210,7 @@ export function MarketDetail({ symbol, selectedSymbols }: SymbolProps) {
             분석 대상에서 제거
           </a>
         )}
+        <WatchlistButton symbol={instrument.symbol} watchlist={watchlist} />
         <a className="secondary" href={'#' + marketPath}>
           종목 목록
         </a>
@@ -218,9 +225,5 @@ export function MarketDetail({ symbol, selectedSymbols }: SymbolProps) {
 }
 
 export function Watchlist() {
-  return (
-    <Card title="표시할 관심 종목이 없습니다">
-      <Action to="/market">종목 둘러보기</Action>
-    </Card>
-  );
+  return <WatchlistScreen />;
 }
