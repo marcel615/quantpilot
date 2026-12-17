@@ -14,6 +14,8 @@ export type RoutePath =
   | '/portfolios/holdings'
   | '/portfolios/management'
   | '/portfolios/rebalancing'
+  | '/portfolios/history'
+  | '/portfolios/reanalysis'
   | '/alerts'
   | '/settings'
   | '/settings/account'
@@ -21,7 +23,8 @@ export type RoutePath =
   | '/login'
   | '/password-reset';
 type SelectionPath = '/market' | '/analysis' | '/analysis/compare';
-type EditablePath = '/portfolios/plan' | '/portfolios/holdings';
+type EditablePath =
+  '/portfolios/plan' | '/portfolios/holdings' | '/portfolios/history' | '/portfolios/reanalysis';
 export type RouteDestination =
   | RoutePath
   | `${SelectionPath}?${string}`

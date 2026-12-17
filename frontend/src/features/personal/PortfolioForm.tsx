@@ -20,6 +20,7 @@ import {
   type Portfolio,
   type PortfolioKind,
 } from './portfolioApi';
+import { CHOOSABLE_REASONS, REASONS, type ChoosableReason } from './historyApi';
 import { RequireLogin } from './RequireLogin';
 import { useResource } from './useResource';
 
@@ -53,15 +54,22 @@ function linesOf(portfolio: Portfolio, kind: PortfolioKind): Line[] {
   }));
 }
 
-type Props = { kind: PortfolioKind; id: string | null; prefill: Initial | null };
+type Props = {
+  kind: PortfolioKind;
+  id: string | null;
+  prefill: Initial | null;
+  reason?: ChoosableReason;
+};
+
+const MAX_MEMO_LENGTH = 100;
 
 // Creates a plan or a set of actual holdings, or edits the one named by `id`.
-export default function PortfolioForm({ kind, id, prefill }: Props) {
+export default function PortfolioForm({ kind, id, prefill, reason }: Props) {
   const copy = COPY[kind];
   return (
     <RequireLogin title={id ? copy.editTitle : copy.title}>
       {id ? (
-        <EditLoader kind={kind} id={id} />
+        <EditLoader kind={kind} id={id} reason={reason} />
       ) : (
         <Editor kind={kind} id={null} initial={prefill ?? blank()} />
       )}
@@ -73,7 +81,15 @@ function blank(): Initial {
   return { name: '', lines: [emptyLine(0)] };
 }
 
-function EditLoader({ kind, id }: { kind: PortfolioKind; id: string }) {
+function EditLoader({
+  kind,
+  id,
+  reason,
+}: {
+  kind: PortfolioKind;
+  id: string;
+  reason: ChoosableReason | undefined;
+}) {
   const copy = COPY[kind];
   const load = useCallback((signal: AbortSignal) => getPortfolio(id, signal), [id]);
   const { state, reload } = useResource(load);
@@ -118,6 +134,7 @@ function EditLoader({ kind, id }: { kind: PortfolioKind; id: string }) {
       kind={kind}
       id={id}
       initial={{ name: portfolio.name, lines: linesOf(portfolio, kind) }}
+      reason={reason}
     />
   );
 }
@@ -126,10 +143,12 @@ function Editor({
   kind,
   id,
   initial,
+  reason: initialReason,
 }: {
   kind: PortfolioKind;
   id: string | null;
   initial: Initial;
+  reason?: ChoosableReason;
 }) {
   const copy = COPY[kind];
   const { signedOut } = useAuth();
@@ -137,6 +156,10 @@ function Editor({
   const [lines, setLines] = useState(initial.lines);
   const [errors, setErrors] = useState<FormErrors>(noErrors(initial.lines.length));
   const [notice, setNotice] = useState('');
+  const [reason, setReason] = useState<ChoosableReason>(
+    initialReason ?? (kind === 'ACTUAL' ? 'TRADE' : 'EDITED'),
+  );
+  const [memo, setMemo] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const nextKey = useRef(initial.lines.length);
   const pending = useRef<AbortController | null>(null);
@@ -150,6 +173,10 @@ function Editor({
     const checked = checkForm(kind, name, lines);
     setErrors(checked.errors);
     if (checked.items === null) return;
+    if ([...memo.trim()].length > MAX_MEMO_LENGTH) {
+      setNotice(`변경 메모는 ${MAX_MEMO_LENGTH}자 이내로 입력해 주세요.`);
+      return;
+    }
 
     pending.current?.abort();
     const controller = new AbortController();
@@ -158,7 +185,15 @@ function Editor({
     try {
       const body = { name: name.trim(), items: checked.items };
       const outcome = id
-        ? await updatePortfolio(id, body, controller.signal)
+        ? await updatePortfolio(
+            id,
+            {
+              ...body,
+              ...(kind === 'ACTUAL' ? { reason } : {}),
+              ...(memo.trim() ? { memo: memo.trim() } : {}),
+            },
+            controller.signal,
+          )
         : await createPortfolio({ kind, ...body }, controller.signal);
       if (outcome.status === 'ok') {
         window.location.hash = '#/portfolios';
@@ -209,6 +244,41 @@ function Editor({
           }}
           newKey={newKey}
         />
+        {id && (
+          <>
+            {kind === 'ACTUAL' && (
+              <label>
+                변경 사유
+                <select
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value as ChoosableReason)}
+                >
+                  {CHOOSABLE_REASONS.map((value) => (
+                    <option key={value} value={value}>
+                      {REASONS[value]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Field
+              id="portfolio-memo"
+              label={`변경 메모 (선택, ${MAX_MEMO_LENGTH}자 이내)`}
+              error={undefined}
+            >
+              <input
+                id="portfolio-memo"
+                type="text"
+                value={memo}
+                onChange={(event) => setMemo(event.target.value)}
+              />
+            </Field>
+            <p className="market-note">
+              저장하면 이전 구성과 이 변경이 변경 이력에 남습니다. 내용이 그대로이면 이력을 만들지
+              않습니다.
+            </p>
+          </>
+        )}
         {total !== null && (
           <p role="status">
             목표 비중 합계 {Math.round(total * 100) / 100}% (100%여야 저장할 수 있습니다)

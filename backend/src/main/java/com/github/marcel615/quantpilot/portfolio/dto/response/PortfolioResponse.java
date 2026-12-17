@@ -26,7 +26,7 @@ public record PortfolioResponse(
         BigDecimal quantity,
         BigDecimal averagePrice
     ) {
-        static Item from(PortfolioItem item) {
+        public static Item from(PortfolioItem item) {
             return new Item(item.getSymbol(), item.getTargetWeightPercent(), item.getQuantity(),
                 item.getAveragePrice());
         }

@@ -62,9 +62,10 @@ export const createPortfolio = (
   signal: AbortSignal,
 ) => call('POST', '/api/portfolios', body, isPortfolioRecord, signal);
 
+// `reason` and `memo` describe the change in the history of the portfolio (a reason applies to actual holdings).
 export const updatePortfolio = (
   id: string,
-  body: { name: string; items: ItemInput[] },
+  body: { name: string; items: ItemInput[]; reason?: string; memo?: string },
   signal: AbortSignal,
 ) => call('PUT', '/api/portfolios/' + encodeURIComponent(id), body, isPortfolioRecord, signal);
 

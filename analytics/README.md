@@ -83,6 +83,28 @@ python -m holdings_performance --request 요청.json
 
 최근 완료 거래일(14일 안의 종목별 마지막 종가)로 평가해 포트폴리오별·통합 평가금액, 미실현 손익, 수익률, 종목·업종 비중과 집중도를 JSON으로 출력한다. 가격이 없는 종목은 `unpriced`에 나열하고 합계에서 제외한다. 입력 위반은 종료 코드 2, 가격 조회 실패는 종료 코드 1이다. 계산 규칙은 [분석 명세](../specs/analytics-spec.md#보유-자산-평가)를 따르며 외부 연결 없이는 `python -m unittest discover -s tests -p test_holdings_performance.py`로 합성 가격 계산을 확인한다.
 
+## 변경 후 사후 성과
+
+React의 **변경 이력**에서 **변경 후 성과 보기**를 누르면 Spring Boot가 저장한 이력으로 만드는 요청과 같은 계산을 터미널에서 확인한다. Alpaca 자격 증명은 위 수집 절차와 같다.
+
+```text
+python -m portfolio_followup --request 요청.json
+```
+
+`요청.json`은 내부 `POST /portfolio-followup`의 본문과 같다. `basis`가 `WEIGHT`이면 종목별 `weightPercent`(합계 100), `QUANTITY`이면 `quantity`를 쓴다. `until`은 다음 변경 시각이며 생략하거나 null이면 최근 완료 거래일까지 비교한다.
+
+```json
+{
+  "basis": "WEIGHT",
+  "before": [{"symbol": "NVDA", "weightPercent": 60}, {"symbol": "SPY", "weightPercent": 40}],
+  "after": [{"symbol": "NVDA", "weightPercent": 40}, {"symbol": "SPY", "weightPercent": 60}],
+  "changedAt": "2026-11-02T15:00:00Z",
+  "until": null
+}
+```
+
+변경 시각 이전 마지막 종가를 기준일로 삼아 변경 전 구성을 그대로 둔 경우와 변경 후 구성을 같은 기간에 비교해 누적 수익률·연환산 변동성·최대 낙폭·차이(%p)와 기준일을 100으로 한 일별 가치를 JSON으로 출력한다. 변경 이후 거래일이 21일 미만이면 비교하지 않고 종료 코드 1로 알린다. 규칙은 [분석 명세](../specs/analytics-spec.md#포트폴리오-사후-성과-검증)를 따른다.
+
 ## 로컬 품질 검사
 
 Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데이터가 없으면 위의 `tzdata` 안내를 따른다.
@@ -90,7 +112,7 @@ Python 3.12로 `analytics/`에서 실행한다. Windows에 뉴욕 시간대 데�
 ```text
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison portfolio_recommendations holdings_performance
+python -m ruff format --check analysis_demo.py analysis_service conditions market_data/sample.py portfolio_risk/metrics.py portfolio_comparison portfolio_followup portfolio_recommendations holdings_performance
 python -m mypy
 python -m unittest discover -s tests -v
 python -m unittest discover -s verification -v

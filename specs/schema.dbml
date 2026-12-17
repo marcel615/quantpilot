@@ -97,3 +97,57 @@ Table quantpilot.portfolio_items {
 
   Note: '포트폴리오의 종목. CHECK ck_portfolio_items_shape: 계획 항목은 목표 비중만, 실제 항목은 수량과 평균 매입가만 가진다.'
 }
+
+Table quantpilot.portfolio_reanalyses {
+  id uuid [pk]
+  portfolio_id uuid [not null, ref: > quantpilot.portfolios.id, note: 'ON DELETE CASCADE']
+  base_revision_no integer [not null, note: '분석한 시점의 계획 이력 번호. 승인은 계획이 이 번호를 지나쳤으면 거절한다.']
+  status varchar(10) [not null, note: "PENDING·APPROVED·REJECTED. CHECK ck_portfolio_reanalyses_status"]
+  period_start date [not null]
+  period_end date [not null]
+  chosen_profile varchar(10) [note: "승인한 유형 RETURN·BALANCED·STABILITY. 승인일 때만 있다. CHECK ck_portfolio_reanalyses_decision이 상태와 결정 시각·유형의 짝을 강제한다."]
+  result text [not null, note: '분석 당시의 추천 응답과 현재·제안 목표 비중(JSON). 당시 추천 이유를 다시 보여주는 데 쓴다.']
+  created_at timestamptz [not null]
+  decided_at timestamptz [note: 'PENDING이면 null']
+
+  indexes {
+    portfolio_id [unique, name: 'uq_portfolio_reanalyses_pending', note: "WHERE status = 'PENDING'. 계획마다 결정 대기는 하나이며 다시 분석하면 대체한다."]
+    (portfolio_id, decided_at, id) [name: 'ix_portfolio_reanalyses_portfolio_decided']
+  }
+
+  Note: '투자 계획의 재분석(QP-47). 결정한 기록은 계획 이력과 함께 남는다. 포트폴리오를 지우면 함께 지워진다.'
+}
+
+Table quantpilot.portfolio_revisions {
+  id uuid [pk]
+  portfolio_id uuid [not null, ref: > quantpilot.portfolios.id, note: 'ON DELETE CASCADE']
+  revision_no integer [not null, note: '포트폴리오마다 1부터. CHECK (revision_no >= 1)']
+  reason varchar(12) [not null, note: 'BASELINE·CREATED·CONVERTED·EDITED·TRADE·REBALANCING·CORRECTION·REANALYSIS. CHECK ck_portfolio_revisions_reason']
+  memo varchar(100) [note: '앞뒤 공백 없는 1자 이상. CHECK ck_portfolio_revisions_memo']
+  name varchar(40) [not null, note: '그 시점의 포트폴리오 이름']
+  reanalysis_id uuid [ref: > quantpilot.portfolio_reanalyses.id, note: 'REANALYSIS 이력의 근거 분석. ON DELETE SET NULL']
+  created_at timestamptz [not null, note: '사후 성과의 변경 시각']
+
+  indexes {
+    (portfolio_id, revision_no) [unique, name: 'uq_portfolio_revisions_number', note: '번호의 중복·동시 기록을 막는 마지막 방어선']
+    reanalysis_id [name: 'ix_portfolio_revisions_reanalysis', note: 'WHERE reanalysis_id IS NOT NULL']
+  }
+
+  Note: '포트폴리오를 저장할 때마다 쌓는 그 시점의 구성(QP-47). 현재 구성(portfolios, portfolio_items)을 바꿔도 바뀌지 않는다. 이 기능 이전에 저장된 포트폴리오는 마이그레이션이 현재 구성을 BASELINE 이력 1로 만든다.'
+}
+
+Table quantpilot.portfolio_revision_items {
+  revision_id uuid [not null, ref: > quantpilot.portfolio_revisions.id, note: 'ON DELETE CASCADE']
+  item_order integer [not null, note: '입력 순서(0부터)']
+  symbol varchar(20) [not null]
+  target_weight_percent numeric(5,2) [note: 'PLAN 항목만. 0 초과 100 이하']
+  quantity numeric(20,8) [note: 'ACTUAL 항목만. 0 초과']
+  average_price numeric(18,4) [note: 'ACTUAL 항목만. USD, 0 초과']
+
+  indexes {
+    (revision_id, item_order) [pk, name: 'pk_portfolio_revision_items']
+    (revision_id, symbol) [unique, name: 'uq_portfolio_revision_items_symbol']
+  }
+
+  Note: '이력의 종목. portfolio_items와 같은 모양이며 CHECK ck_portfolio_revision_items_shape가 계획 항목은 목표 비중만, 실제 항목은 수량과 평균 매입가만 갖게 한다.'
+}
