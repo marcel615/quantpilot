@@ -191,6 +191,15 @@ function Comparison({ actualId, planId }: { actualId: string; planId: string }) 
       </form>
       {error && <p role="alert">{error}</p>}
       {report && <Results report={report} />}
+      {report && (
+        <p>
+          조정안대로 실제로 거래했다면{' '}
+          <a href={`#/portfolios/holdings?id=${actualId}&reason=REBALANCING`}>
+            리밸런싱 반영으로 보유 수량 수정
+          </a>
+          을 눌러 저장하세요. 변경 이력에 남고, 나중에 조정 후 성과를 확인할 수 있습니다.
+        </p>
+      )}
     </Card>
   );
 }

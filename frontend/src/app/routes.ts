@@ -11,7 +11,14 @@ import { Account, Login, PasswordReset, SignUp } from '../features/auth/index';
 import { Dashboard } from '../pages/Dashboard';
 import { Market, MarketDetail, Watchlist } from '../pages/Market';
 import { NotFound, Settings } from '../pages/OtherScreens';
-import { Holdings, InvestmentPlan, PortfolioManagement, Portfolios } from '../pages/Portfolios';
+import {
+  Holdings,
+  InvestmentPlan,
+  PortfolioHistory,
+  PortfolioManagement,
+  Portfolios,
+  Reanalysis,
+} from '../pages/Portfolios';
 
 type ScreenDefinition = { title: string; Screen: ComponentType<SymbolProps> };
 
@@ -29,6 +36,8 @@ const screens = {
   '/portfolios/holdings': { title: '실제 보유 자산 등록', Screen: Holdings },
   '/portfolios/management': { title: '성과·비중 관리', Screen: PortfolioManagement },
   '/portfolios/rebalancing': { title: '포트폴리오 리밸런싱', Screen: Rebalancing },
+  '/portfolios/history': { title: '포트폴리오 변경 이력', Screen: PortfolioHistory },
+  '/portfolios/reanalysis': { title: '투자 계획 재분석', Screen: Reanalysis },
   '/alerts': { title: '알림', Screen: DriftAlerts },
   '/settings': { title: '설정', Screen: Settings },
   '/settings/account': { title: '계정 관리', Screen: Account },

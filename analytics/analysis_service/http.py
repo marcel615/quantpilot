@@ -18,6 +18,8 @@ from portfolio_backtest.request import parse_request as parse_backtest
 from portfolio_backtest.service import CalculationFailed, backtest
 from portfolio_comparison.scenarios import parse_scenarios
 from portfolio_comparison.service import compare_portfolios
+from portfolio_followup.request import parse_request as parse_followup
+from portfolio_followup.service import CalculationFailed as FollowUpFailed, follow_up
 from portfolio_recommendations.service import recommend
 from portfolio_risk.service import (
     DataSourceUnavailable,
@@ -39,6 +41,7 @@ POST_PATHS = (
     "/holdings-valuation",
     "/portfolio-rebalancing",
     "/portfolio-backtest",
+    "/portfolio-followup",
 )
 
 
@@ -95,6 +98,13 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
                     lambda: backtest(simulation, self.price_reader(), market_day),
                     exact=True,
                 )
+            elif self.path == "/portfolio-followup":
+                moment = datetime.now(UTC)
+                comparison = parse_followup(payload, moment)
+                self.send_priced(
+                    lambda: follow_up(comparison, self.price_reader(), moment),
+                    exact=True,
+                )
             else:
                 self.compare(payload, today)
         except InvalidConditions as invalid:
@@ -103,6 +113,11 @@ class AnalysisDemoHandler(BaseHTTPRequestHandler):
             self.send_errors(
                 HTTPStatus.INTERNAL_SERVER_ERROR,
                 [ConditionError("body", "백테스트 계산을 완료하지 못했습니다.")],
+            )
+        except FollowUpFailed:
+            self.send_errors(
+                HTTPStatus.INTERNAL_SERVER_ERROR,
+                [ConditionError("body", "사후 성과 계산을 완료하지 못했습니다.")],
             )
 
     def analyze_risk(self, payload: object, today: date) -> None:

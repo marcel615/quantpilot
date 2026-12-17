@@ -1071,6 +1071,221 @@ paths:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
         '500': {$ref: '#/components/responses/InternalError'}
         '503': {$ref: '#/components/responses/CatalogUnavailable'}
+  /api/portfolios/{id}/history:
+    get:
+      summary: 포트폴리오 변경 이력 조회(QP-47)
+      description: |
+        저장할 때마다 쌓은 구성을 최신순으로 돌려준다. 각 이력은 그 시점의 이름과 항목, 바로 이전 이력과 비교한 `changes`(추가·제외·변경한 종목, 가장 오래된 이력은 비어 있음), 사유(`reason`)와 메모를 갖는다.
+        `before`가 있으면 그 번호보다 작은 이력만, 없으면 가장 최신부터 `limit`(기본 20, 1~50)개를 준다. 더 오래된 이력이 있으면 `nextBefore`로 다음 요청의 `before`를 알려준다. `reanalyses`(결정한 재분석 기록, 최근 20개)는 첫 쪽에만 있다.
+        없는 포트폴리오와 다른 사용자의 포트폴리오는 구분하지 않고 404 `PORTFOLIO_NOT_FOUND`다. `limit`·`before` 오류는 400이다.
+      security:
+        - session: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: before, in: query, required: false, schema: {type: integer, minimum: 1}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: 현재 포트폴리오와 이력
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PortfolioHistory'}
+        '400':
+          description: '`limit` 또는 `before` 오류'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '404':
+          description: 포트폴리오가 없거나 다른 사용자의 것(`PORTFOLIO_NOT_FOUND`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/portfolios/{id}/revisions/{number}/follow-up:
+    get:
+      summary: 변경 후 사후 성과 검증(QP-47)
+      description: |
+        이력 `number`의 구성을 바로 이전 이력의 구성을 그대로 두었을 때와 변경 시각 직전 종가부터 다음 이력 직전(없으면 최근 완료 거래일)까지 비교한다([계산 규칙](analytics-spec.md#포트폴리오-사후-성과-검증)). 투자 계획은 목표 비중(`WEIGHT`), 실제 투자는 수량(`QUANTITY`) 기준이다.
+        첫 이력은 409 `PORTFOLIO_NO_PREVIOUS_REVISION`, 없는 번호는 404 `PORTFOLIO_REVISION_NOT_FOUND`, 이름만 바뀌어 구성이 같으면 409 `PORTFOLIO_REVISION_NOT_COMPARABLE`이다. 변경 이후 거래일이 21일에 못 미치면 422 `ANALYSIS_INSUFFICIENT_DATA`다. 가격 공급원 장애는 502 `ANALYSIS_DATA_SOURCE_UNAVAILABLE`, 불완전한 계산 결과는 502 `ANALYSIS_INCOMPLETE_RESULT`다.
+        지난 기간의 결과이며 미래 성과를 보장하지 않고 자동 매매나 목표 변경의 근거가 아니다.
+      security:
+        - session: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: number, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: 변경 전 구성 유지와 실제 변경 구성의 비교
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FollowUp'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '404':
+          description: 포트폴리오(`PORTFOLIO_NOT_FOUND`) 또는 이력 번호(`PORTFOLIO_REVISION_NOT_FOUND`)가 없음.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: '`PORTFOLIO_NO_PREVIOUS_REVISION` 또는 `PORTFOLIO_REVISION_NOT_COMPARABLE`'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: 변경 이후 비교할 거래일이나 가격이 부족함(`ANALYSIS_INSUFFICIENT_DATA`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '502':
+          description: 가격 공급원 또는 Analytics가 응답하지 않거나 응답이 불완전함.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/portfolios/{id}/reanalyses:
+    post:
+      summary: 투자 계획 재분석(QP-47)
+      description: |
+        투자 계획(`PLAN`)의 종목과 목표 비중을 기존 조합으로 [투자 성향별 추천](analytics-spec.md#투자-성향별-포트폴리오-추천)을 같은 규칙으로 실행하고, 세 유형의 추가 자산을 더한 제안 목표 비중을 현재 목표와 비교한 결과를 결정 대기 한 건으로 저장한다. 이전의 결정 대기 분석은 대체한다.
+        **저장한 계획은 바뀌지 않는다.** 바꾸려면 결과를 승인해야 한다. 실제 투자는 409 `PORTFOLIO_REANALYSIS_ONLY_PLAN`이다. 기간 오류는 `ANALYSIS_INVALID_CONDITIONS`(400)로, 데이터 부족·공급원 장애·불완전 응답은 추천 분석(`POST /api/analysis/recommendations`)과 같다.
+      security:
+        - session: []
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReanalysisRequest'}
+      responses:
+        '201':
+          description: 저장한 결정 대기 분석
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reanalysis'}
+        '400':
+          description: 분석 기간 오류(`ANALYSIS_INVALID_CONDITIONS`) 또는 읽을 수 없는 본문
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/CsrfInvalid'}
+        '404':
+          description: 포트폴리오가 없거나 다른 사용자의 것(`PORTFOLIO_NOT_FOUND`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: 실제 투자(`PORTFOLIO_REANALYSIS_ONLY_PLAN`) 또는 분석 중 계획이 바뀜(`PORTFOLIO_CHANGED_SINCE_ANALYSIS`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '422':
+          description: 가격 데이터 부족(`ANALYSIS_INSUFFICIENT_DATA`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+        '502':
+          description: 가격 공급원 또는 Analytics가 응답하지 않거나 응답이 불완전함.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+  /api/portfolios/{id}/reanalyses/pending:
+    get:
+      summary: 결정 대기 중인 재분석 조회(QP-47)
+      description: 없으면 `reanalysis`가 null인 200이다. 다른 사용자의 포트폴리오는 404, 실제 투자는 409 `PORTFOLIO_REANALYSIS_ONLY_PLAN`이다.
+      security:
+        - session: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: 결정 대기 분석 또는 null
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PendingReanalysis'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '404':
+          description: 포트폴리오가 없거나 다른 사용자의 것(`PORTFOLIO_NOT_FOUND`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: 투자 계획이 아님(`PORTFOLIO_REANALYSIS_ONLY_PLAN`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/portfolios/{id}/reanalyses/{reanalysisId}:
+    get:
+      summary: 저장한 재분석 조회(QP-47)
+      description: 결정 대기이든 결정을 마쳤든 분석 당시 저장한 결과를 그대로 돌려준다.
+      security:
+        - session: []
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: reanalysisId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: 저장한 재분석
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reanalysis'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '404':
+          description: 포트폴리오(`PORTFOLIO_NOT_FOUND`) 또는 재분석(`PORTFOLIO_REANALYSIS_NOT_FOUND`)이 없음.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: 투자 계획이 아님(`PORTFOLIO_REANALYSIS_ONLY_PLAN`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/portfolios/{id}/reanalyses/{reanalysisId}/decision:
+    post:
+      summary: 재분석 승인·거절(QP-47)
+      description: |
+        `APPROVE`는 저장된 제안 가운데 `profile` 유형의 목표 비중으로 계획을 바꾸고 사유 `REANALYSIS`의 이력을 남긴다. `REJECT`는 계획을 바꾸지 않고 거절을 기록한다. 쓰기는 사용자 단위로 직렬화한다.
+        오류 필드는 `decision`, `profile`이다. 이미 결정했으면 409 `PORTFOLIO_REANALYSIS_DECIDED`, 분석한 뒤 계획이 바뀌었으면 409 `PORTFOLIO_CHANGED_SINCE_ANALYSIS`(거절은 항상 가능), 적용할 수 없는 유형이면 409 `PORTFOLIO_PROPOSAL_NOT_APPLICABLE`이며 모두 계획을 바꾸지 않는다.
+      security:
+        - session: []
+      parameters:
+        - {$ref: '#/components/parameters/CsrfToken'}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: reanalysisId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReanalysisDecision'}
+      responses:
+        '200':
+          description: 결정한 분석과 결정 뒤의 계획
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReanalysisOutcome'}
+        '400':
+          description: 결정 또는 유형 오류, 읽을 수 없는 본문
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/CsrfInvalid'}
+        '404':
+          description: 포트폴리오(`PORTFOLIO_NOT_FOUND`) 또는 재분석(`PORTFOLIO_REANALYSIS_NOT_FOUND`)이 없음.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '409':
+          description: '`PORTFOLIO_REANALYSIS_ONLY_PLAN`, `PORTFOLIO_REANALYSIS_DECIDED`, `PORTFOLIO_CHANGED_SINCE_ANALYSIS`, `PORTFOLIO_PROPOSAL_NOT_APPLICABLE` 중 하나다.'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorResponse'}
+        '500': {$ref: '#/components/responses/InternalError'}
 components:
   securitySchemes:
     session:
@@ -1696,6 +1911,11 @@ components:
       required: [name, items]
       properties:
         name: {type: string, minLength: 1, maxLength: 40}
+        reason:
+          type: string
+          enum: [EDITED, TRADE, REBALANCING, CORRECTION]
+          description: 변경 이력의 사유(QP-47). 생략하면 `EDITED`. 실제 투자만 `TRADE`·`REBALANCING`·`CORRECTION`을 쓸 수 있고 투자 계획에 보내면 400이다.
+        memo: {type: string, maxLength: 100, description: '변경 이력에 남길 메모(선택). 앞뒤 공백을 제거하고 비면 남기지 않는다.'}
         items:
           type: array
           minItems: 1
@@ -1866,6 +2086,14 @@ components:
             - PORTFOLIO_NOT_A_PLAN
             - PORTFOLIO_ALREADY_CONVERTED
             - PORTFOLIO_NO_HOLDINGS
+            - PORTFOLIO_REVISION_NOT_FOUND
+            - PORTFOLIO_NO_PREVIOUS_REVISION
+            - PORTFOLIO_REVISION_NOT_COMPARABLE
+            - PORTFOLIO_REANALYSIS_ONLY_PLAN
+            - PORTFOLIO_REANALYSIS_NOT_FOUND
+            - PORTFOLIO_REANALYSIS_DECIDED
+            - PORTFOLIO_CHANGED_SINCE_ANALYSIS
+            - PORTFOLIO_PROPOSAL_NOT_APPLICABLE
             - WATCHLIST_ALREADY_REGISTERED
             - WATCHLIST_LIMIT_EXCEEDED
             - MARKET_INVALID_SEARCH
@@ -2009,3 +2237,190 @@ components:
         id: {type: string, format: uuid}
         email: {type: string}
         nickname: {type: string}
+    HistoryChange:
+      type: object
+      required: [symbol]
+      description: 바로 이전 이력과 달라진 종목. `before`가 없으면 추가, `after`가 없으면 제외다.
+      properties:
+        symbol: {type: string}
+        before: {allOf: [{$ref: '#/components/schemas/PortfolioItem'}], nullable: true}
+        after: {allOf: [{$ref: '#/components/schemas/PortfolioItem'}], nullable: true}
+    PortfolioRevision:
+      type: object
+      required: [number, reason, name, createdAt, current, first, items, changes]
+      properties:
+        number: {type: integer, minimum: 1}
+        reason: {type: string, enum: [BASELINE, CREATED, CONVERTED, EDITED, TRADE, REBALANCING, CORRECTION, REANALYSIS]}
+        memo: {type: string, nullable: true}
+        name: {type: string, description: 그 시점의 이름}
+        previousName: {type: string, nullable: true, description: 직전 이력과 이름이 다를 때만}
+        createdAt: {type: string, format: date-time}
+        reanalysisId: {type: string, format: uuid, nullable: true}
+        current: {type: boolean, description: 현재 구성인 가장 최신 이력}
+        first: {type: boolean, description: 가장 오래된 이력(비교할 이전 이력이 없음)}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PortfolioItem'}
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/HistoryChange'}
+    ReanalysisEntry:
+      type: object
+      required: [id, status, periodStart, periodEnd, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [APPROVED, REJECTED]}
+        periodStart: {type: string, format: date}
+        periodEnd: {type: string, format: date}
+        chosenProfile: {type: string, enum: [RETURN, BALANCED, STABILITY], nullable: true}
+        createdAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, nullable: true}
+    PortfolioHistory:
+      type: object
+      required: [portfolio, revisions, reanalyses]
+      properties:
+        portfolio: {$ref: '#/components/schemas/Portfolio'}
+        revisions:
+          type: array
+          items: {$ref: '#/components/schemas/PortfolioRevision'}
+        reanalyses:
+          type: array
+          description: 결정한 재분석(첫 쪽만). 당시 결과는 `GET .../reanalyses/{reanalysisId}`로 읽는다.
+          items: {$ref: '#/components/schemas/ReanalysisEntry'}
+        nextBefore: {type: integer, nullable: true, description: 더 오래된 이력이 있을 때 다음 요청의 `before`}
+    FollowUpSide:
+      type: object
+      required: [positions, metrics]
+      properties:
+        positions:
+          type: array
+          items:
+            type: object
+            required: [symbol, weightPercent]
+            properties:
+              symbol: {type: string}
+              weightPercent: {type: number, description: 기준일에 맞춘 비중(%). 실제 투자는 기준일 미조정 종가 × 수량으로 구한다.}
+        baseValue: {type: number, description: '`QUANTITY`만. 기준일 평가금액(USD).'}
+        endValue: {type: number, description: '`QUANTITY`만. 종료일 평가금액(USD).'}
+        profitLoss: {type: number, description: '`QUANTITY`만. 종료일 − 기준일 평가금액(USD).'}
+        metrics:
+          type: object
+          required: [cumulativeReturn, annualizedVolatility, maxDrawdown]
+          properties:
+            cumulativeReturn: {type: number, description: 소수(0.1 = 10%)}
+            annualizedVolatility: {type: number}
+            maxDrawdown:
+              type: object
+              required: [value]
+              properties:
+                value: {type: number}
+                peakDate: {type: string, format: date}
+                troughDate: {type: string, format: date}
+    FollowUp:
+      type: object
+      required: [revision, changedAt, report]
+      properties:
+        revision: {type: integer}
+        changedAt: {type: string, format: date-time, description: 비교한 이력의 저장 시각}
+        until: {type: string, format: date-time, nullable: true, description: 다음 이력의 저장 시각. 없으면 null.}
+        report:
+          type: object
+          required: [basis, baseDate, endDate, endReason, tradingDays, returnDays, kept, changed, difference, values]
+          properties:
+            basis: {type: string, enum: [WEIGHT, QUANTITY]}
+            baseDate: {type: string, format: date}
+            endDate: {type: string, format: date}
+            endReason: {type: string, enum: [LATEST, NEXT_CHANGE]}
+            tradingDays: {type: integer}
+            returnDays: {type: integer}
+            kept: {allOf: [{$ref: '#/components/schemas/FollowUpSide'}], description: 변경 전 구성을 그대로 둔 가상 조합}
+            changed: {allOf: [{$ref: '#/components/schemas/FollowUpSide'}], description: 실제 변경 구성}
+            difference:
+              type: object
+              required: [cumulativeReturnPoints, annualizedVolatilityPoints, maxDrawdownPoints]
+              description: 변경 − 유지, %p
+              properties:
+                cumulativeReturnPoints: {type: number}
+                annualizedVolatilityPoints: {type: number}
+                maxDrawdownPoints: {type: number}
+            netTrade: {type: number, description: '`QUANTITY`만. 변경으로 생긴 순 매수금액(음수면 순 매도), 기준일 종가 기준 USD.'}
+            values:
+              type: array
+              description: 기준일을 100으로 한 거래일별 가치
+              items:
+                type: object
+                required: [date, kept, changed]
+                properties:
+                  date: {type: string, format: date}
+                  kept: {type: number}
+                  changed: {type: number}
+    ReanalysisRequest:
+      type: object
+      required: [startDate, endDate]
+      properties:
+        startDate: {type: string, format: date}
+        endDate: {type: string, format: date}
+    ReanalysisWeight:
+      type: object
+      required: [symbol, proposedPercent]
+      properties:
+        symbol: {type: string}
+        currentPercent: {type: number, nullable: true, description: 현재 목표 비중. 계획에 없는 추가 종목은 null.}
+        proposedPercent: {type: number}
+    ReanalysisProposal:
+      type: object
+      required: [profile, symbol, weightPercent, applicable, weights]
+      properties:
+        profile: {type: string, enum: [RETURN, BALANCED, STABILITY]}
+        symbol: {type: string, description: 추가할 자산}
+        weightPercent: {type: integer, enum: [10, 15, 20]}
+        applicable: {type: boolean}
+        unavailableReason: {type: string, nullable: true}
+        weights:
+          type: array
+          description: 적용했을 때의 목표 비중 합계 100%. 적용할 수 없으면 비어 있다.
+          items: {$ref: '#/components/schemas/ReanalysisWeight'}
+    Reanalysis:
+      type: object
+      required: [id, status, baseRevision, periodStart, periodEnd, createdAt, result]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED]}
+        baseRevision: {type: integer, description: 분석한 계획의 이력 번호}
+        periodStart: {type: string, format: date}
+        periodEnd: {type: string, format: date}
+        chosenProfile: {type: string, enum: [RETURN, BALANCED, STABILITY], nullable: true}
+        createdAt: {type: string, format: date-time}
+        decidedAt: {type: string, format: date-time, nullable: true}
+        result:
+          type: object
+          required: [recommendation, current, proposals]
+          properties:
+            recommendation:
+              type: object
+              description: 분석 당시의 추천 응답 전체([`POST /api/analysis/recommendations`](#/paths/~1api~1analysis~1recommendations)와 같다).
+            current:
+              type: array
+              items: {$ref: '#/components/schemas/ReanalysisWeight'}
+            proposals:
+              type: array
+              description: 추천이 `OK`일 때 세 유형, 아니면 비어 있다.
+              items: {$ref: '#/components/schemas/ReanalysisProposal'}
+    PendingReanalysis:
+      type: object
+      properties:
+        reanalysis:
+          allOf: [{$ref: '#/components/schemas/Reanalysis'}]
+          nullable: true
+    ReanalysisDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: {type: string, enum: [APPROVE, REJECT]}
+        profile: {type: string, enum: [RETURN, BALANCED, STABILITY], description: '`APPROVE`일 때 필수'}
+    ReanalysisOutcome:
+      type: object
+      required: [reanalysis, portfolio]
+      properties:
+        reanalysis: {$ref: '#/components/schemas/Reanalysis'}
+        portfolio: {$ref: '#/components/schemas/Portfolio'}

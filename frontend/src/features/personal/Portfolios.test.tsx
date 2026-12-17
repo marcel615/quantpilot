@@ -236,7 +236,50 @@ it('edits a saved portfolio with its stored values and updates it', async () => 
   expect(api.sent('PUT /api/portfolios/a-1')[0]).toEqual({
     name: '연금 계좌',
     items: [{ symbol: 'SPY', quantity: 12, averagePrice: 400.1234 }],
+    reason: 'TRADE',
   });
+});
+
+it('sends why and what for when holdings change, and the reason handed over by rebalancing', async () => {
+  const api = stubApi({
+    'GET /api/portfolios/a-1': () => Response.json(actual),
+    'PUT /api/portfolios/a-1': () => Response.json(actual),
+  });
+  const user = userEvent.setup();
+  inApp(<PortfolioForm kind="ACTUAL" id="a-1" prefill={null} reason="REBALANCING" />);
+
+  const reason = (await screen.findByLabelText('변경 사유')) as HTMLSelectElement;
+  expect(reason.value).toBe('REBALANCING');
+  await user.selectOptions(reason, 'CORRECTION');
+  await user.type(screen.getByLabelText(/변경 메모/), '  수량 오타  ');
+  await user.click(screen.getByRole('button', { name: '저장' }));
+
+  await vi.waitFor(() => expect(api.sent('PUT /api/portfolios/a-1')).toHaveLength(1));
+  expect(api.sent('PUT /api/portfolios/a-1')[0]).toEqual({
+    name: '연금 계좌',
+    items: [{ symbol: 'SPY', quantity: 10.5, averagePrice: 400.1234 }],
+    reason: 'CORRECTION',
+    memo: '수량 오타',
+  });
+});
+
+it('offers a memo but no reason when a plan is edited and none for a new portfolio', async () => {
+  const api = stubApi({
+    'GET /api/portfolios/p-1': () => Response.json(plan),
+    'PUT /api/portfolios/p-1': () => Response.json(plan),
+  });
+  const user = userEvent.setup();
+  const edit = inApp(<PortfolioForm kind="PLAN" id="p-1" prefill={null} />);
+
+  await screen.findByLabelText(/변경 메모/);
+  expect(screen.queryByLabelText('변경 사유')).toBeNull();
+  await user.click(screen.getByRole('button', { name: '저장' }));
+  await vi.waitFor(() => expect(api.sent('PUT /api/portfolios/p-1')).toHaveLength(1));
+  expect(api.sent('PUT /api/portfolios/p-1')[0]).not.toHaveProperty('reason');
+  edit.unmount();
+
+  inApp(<PortfolioForm kind="ACTUAL" id={null} prefill={null} />);
+  expect(screen.queryByLabelText(/변경 메모/)).toBeNull();
 });
 
 it('says so when the portfolio to edit is gone or of another kind', async () => {

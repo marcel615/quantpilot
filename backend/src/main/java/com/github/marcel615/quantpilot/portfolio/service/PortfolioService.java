@@ -18,6 +18,7 @@ import com.github.marcel615.quantpilot.portfolio.dto.request.ConversionRequest;
 import com.github.marcel615.quantpilot.portfolio.dto.request.PortfolioRequest;
 import com.github.marcel615.quantpilot.portfolio.dto.request.PortfolioUpdateRequest;
 import com.github.marcel615.quantpilot.portfolio.dto.response.PortfolioResponse;
+import com.github.marcel615.quantpilot.portfolio.entity.ChangeReason;
 import com.github.marcel615.quantpilot.portfolio.entity.Portfolio;
 import com.github.marcel615.quantpilot.portfolio.entity.PortfolioItem;
 import com.github.marcel615.quantpilot.portfolio.entity.PortfolioKind;
@@ -43,6 +44,7 @@ public class PortfolioService {
     private final PortfolioRepository portfolios;
     private final PortfolioInputValidator validator;
     private final AccountGuard accounts;
+    private final PortfolioHistoryService history;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -72,8 +74,11 @@ public class PortfolioService {
             throw new BusinessException(ErrorCode.PORTFOLIO_LIMIT_EXCEEDED);
         }
         requireFreeName(principal, name, null);
-        return PortfolioResponse.from(portfolios.save(
-            new Portfolio(principal.id(), kind, name, items, clock.instant())));
+        Instant now = clock.instant();
+        // Flushed before the history row that refers to it.
+        Portfolio created = portfolios.saveAndFlush(new Portfolio(principal.id(), kind, name, items, now));
+        history.record(created.getId(), ChangeReason.CREATED, null, name, items, null, now);
+        return PortfolioResponse.from(created);
     }
 
     @Transactional
@@ -83,11 +88,20 @@ public class PortfolioService {
         List<FieldError> errors = new ArrayList<>();
         String name = validator.name(request.name(), errors);
         List<PortfolioItem> items = validator.items(portfolio.getKind(), "items", request.items(), errors);
+        ChangeReason reason = validator.reason(portfolio.getKind(), request.reason(), errors);
+        String memo = validator.memo(request.memo(), errors);
         if (!errors.isEmpty()) {
             throw PortfolioInputValidator.invalid(errors);
         }
         requireFreeName(principal, name, id);
-        portfolio.replace(name, items, clock.instant());
+        // A save that changes nothing leaves no history entry.
+        boolean changed = !portfolio.getName().equals(name)
+            || !PortfolioHistoryService.sameItems(portfolio.getItems(), items);
+        Instant now = clock.instant();
+        portfolio.replace(name, items, now);
+        if (changed) {
+            history.record(portfolio.getId(), reason, memo, name, items, null, now);
+        }
         return PortfolioResponse.from(portfolio);
     }
 
@@ -132,8 +146,11 @@ public class PortfolioService {
         }
         requireFreeName(principal, name, null);
         Instant now = clock.instant();
-        Portfolio actual = portfolios.save(new Portfolio(principal.id(), PortfolioKind.ACTUAL, name, held, now));
+        Portfolio actual = portfolios.saveAndFlush(
+            new Portfolio(principal.id(), PortfolioKind.ACTUAL, name, held, now));
         plan.convertedTo(actual.getId(), now);
+        history.record(actual.getId(), ChangeReason.CONVERTED, "투자 계획 '" + plan.getName() + "'에서 전환", name, held,
+            null, now);
         return PortfolioResponse.from(actual);
     }
 

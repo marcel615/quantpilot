@@ -13,6 +13,7 @@ DEPENDENCIES = {
         "downside",
         "holdings_performance",
         "portfolio_backtest",
+        "portfolio_followup",
         "portfolio_recommendations",
         "portfolio_comparison",
         "portfolio_risk",
@@ -27,6 +28,13 @@ DEPENDENCIES = {
     "holdings_performance": {"holdings_performance", "market_data", "conditions", "portfolio_risk"},
     "portfolio_risk": {"portfolio_risk", "market_data", "conditions"},
     "portfolio_backtest": {"portfolio_backtest", "portfolio_risk", "conditions"},
+    "portfolio_followup": {
+        "portfolio_followup",
+        "portfolio_comparison",
+        "portfolio_risk",
+        "market_data",
+        "conditions",
+    },
     "portfolio_comparison": {
         "portfolio_comparison",
         "portfolio_risk",

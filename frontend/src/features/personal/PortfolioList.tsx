@@ -98,6 +98,22 @@ function Portfolios() {
           <a className="secondary" href={'#' + editPath} aria-label={`${portfolio.name} 수정`}>
             수정
           </a>
+          <a
+            className="secondary"
+            href={`#/portfolios/history?id=${portfolio.id}`}
+            aria-label={`${portfolio.name} 변경 이력`}
+          >
+            변경 이력
+          </a>
+          {portfolio.kind === 'PLAN' && (
+            <a
+              className="secondary"
+              href={`#/portfolios/reanalysis?id=${portfolio.id}`}
+              aria-label={`${portfolio.name} 재분석`}
+            >
+              재분석
+            </a>
+          )}
           {portfolio.kind === 'PLAN' && !portfolio.convertedPortfolioId && (
             <button
               type="button"

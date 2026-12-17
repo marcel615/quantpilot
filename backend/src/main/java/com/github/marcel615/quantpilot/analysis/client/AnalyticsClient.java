@@ -22,6 +22,7 @@ import com.github.marcel615.quantpilot.analysis.exception.InvalidConditionsExcep
 import com.github.marcel615.quantpilot.global.exception.BusinessException;
 import com.github.marcel615.quantpilot.global.exception.ErrorCode;
 import com.github.marcel615.quantpilot.global.exception.FieldError;
+import com.github.marcel615.quantpilot.portfolio.dto.FollowUp;
 import com.github.marcel615.quantpilot.portfolio.dto.Rebalancing;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -115,6 +116,11 @@ public class AnalyticsClient {
 
     public Rebalancing.Report rebalance(Rebalancing.Calculation request) {
         return postPriced("/portfolio-rebalancing", request, Rebalancing.Report.class);
+    }
+
+    /** Compares a composition with the one it replaced from the change onward, on prices known at the change. */
+    public FollowUp.Report followUp(FollowUp.Calculation request) {
+        return postPriced("/portfolio-followup", request, FollowUp.Report.class);
     }
 
     public RecommendationResponse recommend(ConditionsRequest request) {

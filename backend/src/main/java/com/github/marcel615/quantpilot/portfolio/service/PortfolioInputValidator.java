@@ -12,6 +12,7 @@ import com.github.marcel615.quantpilot.global.exception.ErrorCode;
 import com.github.marcel615.quantpilot.global.exception.FieldError;
 import com.github.marcel615.quantpilot.market.service.MarketCatalog;
 import com.github.marcel615.quantpilot.portfolio.dto.request.PortfolioItemRequest;
+import com.github.marcel615.quantpilot.portfolio.entity.ChangeReason;
 import com.github.marcel615.quantpilot.portfolio.entity.PortfolioItem;
 import com.github.marcel615.quantpilot.portfolio.entity.PortfolioKind;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Component;
 class PortfolioInputValidator {
     static final int MAX_NAME_LENGTH = 40;
     static final int MAX_ITEMS = 40;
+    static final int MAX_MEMO_LENGTH = 100;
     static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     // Bounds of the numeric columns and of the analysis service, whichever is stricter.
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("999999999999");
@@ -93,6 +95,32 @@ class PortfolioInputValidator {
                 + weights.stripTrailingZeros().toPlainString() + "%입니다."));
         }
         return errors.size() == before ? items : List.of();
+    }
+
+    /** The reason of an update: EDITED unless a holding says that it was a trade, a rebalancing or a correction. */
+    ChangeReason reason(PortfolioKind kind, String value, List<FieldError> errors) {
+        if (value == null || value.isBlank() || "EDITED".equals(value)) {
+            return ChangeReason.EDITED;
+        }
+        boolean allowed = kind == PortfolioKind.ACTUAL
+            && List.of("TRADE", "REBALANCING", "CORRECTION").contains(value);
+        if (!allowed) {
+            errors.add(new FieldError("reason", kind == PortfolioKind.ACTUAL
+                ? "변경 사유는 TRADE, REBALANCING, CORRECTION 중 하나여야 합니다."
+                : "투자 계획의 변경 사유는 지정할 수 없습니다."));
+            return ChangeReason.EDITED;
+        }
+        return ChangeReason.valueOf(value);
+    }
+
+    /** The memo without surrounding blanks, or null when there is none. */
+    String memo(String value, List<FieldError> errors) {
+        String trimmed = value == null ? "" : value.strip();
+        if (trimmed.codePointCount(0, trimmed.length()) > MAX_MEMO_LENGTH) {
+            errors.add(new FieldError("memo", "메모는 " + MAX_MEMO_LENGTH + "자 이하로 입력해 주세요."));
+            return null;
+        }
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private void symbol(String symbol, String prefix, Set<String> supported, Set<String> seen,
